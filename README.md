@@ -1,0 +1,108 @@
+# OpenPulse V2
+
+> **Open Source, Self-Hosted API Monitoring Platform**
+>
+> Built from scratch with **.NET 10 LTS**, **PostgreSQL**, and **React + TypeScript** — engineered with security-first defaults, clean modular architecture, and zero vendor lock-in.
+
+[![Stage](https://img.shields.io/badge/Stage-1%20%7C%20Architecture%20%26%20Design-blue)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![Target Release](https://img.shields.io/badge/Target%20Release-v2.0.0-informational)](./docs/00-prd-and-mvp-scope.md)
+[![Stack](https://img.shields.io/badge/.NET%2010%20LTS%20%7C%20PostgreSQL%20%7C%20React%20%2B%20TS-512BD4)](./docs/01-system-architecture.md)
+
+---
+
+## Project Vision
+
+OpenPulse V2 is a clean-slate, self-hosted API uptime and latency monitoring platform designed for individual developers, indie hackers, students, and small engineering teams who want full control over their monitoring infrastructure without SaaS subscriptions or opaque telemetry pipelines.
+
+OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every architectural decision prioritizes:
+
+- **Simplicity without shortcuts:** A well-structured Modular Monolith paired with a dedicated Background Worker — avoiding unnecessary microservice overhead while keeping API serving and monitoring execution cleanly separated.
+- **Security by design:** Defense-in-depth SSRF protection at the socket connection layer, strict per-user data isolation, and zero secrets committed to source control.
+- **Self-hostable in minutes:** Reproducible local and production deployment via Docker Compose.
+- **High engineering standards:** Explicit Architecture Decision Records (ADRs), automated unit, integration (Testcontainers), worker, and security test suites.
+
+---
+
+## Current Project Status
+
+| Field | Value |
+| :--- | :--- |
+| **Current Stage** | **Stage 1: Architecture, Design, Testing Strategy & Documentation** |
+| **Target First Stable Release** | `v2.0.0` |
+| **Implementation Code** | Not started yet (scheduled to begin in Stage 2 after Stage 1 design review) |
+| **License** | Under evaluation (MIT vs. Apache 2.0 — see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
+
+---
+
+## Planned Technology Stack
+
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Backend Runtime & API** | `.NET 10 LTS`, ASP.NET Core Web API | REST API, authentication, validation, OpenAPI |
+| **Background Execution** | .NET Generic Host (`BackgroundService`) | Dedicated monitoring worker for HTTP checks & incident evaluation |
+| **ORM & Migrations** | Entity Framework Core (Npgsql provider) | Relational mapping, parameterized queries, schema migrations |
+| **Validation** | FluentValidation | Strongly-typed request validation rules |
+| **Database** | PostgreSQL | Primary relational store for users, monitors, check history, and incidents |
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS | Responsive SPA dashboard for monitor and incident management |
+| **Containerization** | Docker & Docker Compose | Local development and single-command self-hosted deployment |
+| **Automated Testing** | xUnit, Testcontainers for .NET | Unit tests, API & DB integration tests, worker tests, security tests |
+| **CI/CD** | GitHub Actions | Automated build, lint, type-check, test, and security verification |
+
+---
+
+## v2.0.0 Core Capabilities (MVP)
+
+- **User Accounts & Isolation:** Email/password registration, secure authentication, and strict single-user ownership isolation on every resource.
+- **HTTP Endpoint Monitoring:** Support for `GET` and `HEAD` requests, configurable check intervals (minimum `60` seconds), and configurable timeouts (default `10` seconds, maximum `30` seconds).
+- **Deterministic Health Evaluation:** HTTP `2xx` (`200`–`299`) is marked **Up**; all other status codes, timeouts, DNS failures, and network errors are marked **Down**.
+- **Automated Incident Lifecycle:** Opens an incident after **3 consecutive failures** (strictly one open incident per monitor at a time) and auto-resolves on the first successful `2xx` check.
+- **Monitor Control & History:** Pause/resume monitors, browse paginated check history, view latency measurements, and inspect incident timelines.
+- **Dashboard Summary:** Aggregated view of monitor statuses, active incidents, 24-hour uptime percentage, and 24-hour average response time.
+- **Notification Readiness:** Database schema (`notification_channels`) and domain abstraction boundary prepared for post-`v2.0.0` delivery plugins (Email, Discord, Telegram, Webhook).
+
+---
+
+## Documentation Index
+
+### Core Architecture & Design Documents
+
+| Document | Description |
+| :--- | :--- |
+| [00 — PRD & MVP Scope](./docs/00-prd-and-mvp-scope.md) | Product vision, target personas, user stories (`US-01`–`US-08`), v2.0.0 scope, functional requirements (`FR-01`–`FR-12`), acceptance criteria, and assumptions. |
+| [01 — System Architecture](./docs/01-system-architecture.md) | Modular Monolith + separate Background Worker topology, project boundaries, Mermaid architecture & sequence diagrams, scheduling, concurrency, retry/timeout policy, incident state machine, and frontend architecture. |
+| [02 — Database Design](./docs/02-database-design.md) | PostgreSQL relational schema (`users`, `monitors`, `monitor_checks`, `incidents`, `notification_channels`), constraints, indexing strategy, Mermaid ER diagram, retention policy, and partitioning roadmap. |
+| [03 — API Specification](./docs/03-api-specification.md) | RESTful endpoint contracts for Auth, Monitors, Checks, Incidents, Dashboard Summary, pagination/filtering rules, and RFC 7807 `ProblemDetails` error format. |
+| [04 — Security & Threat Model](./docs/04-security-threat-model.md) | Authentication vs. authorization, IDOR prevention, Defense-in-Depth SSRF mitigation (`SocketsHttpHandler.ConnectCallback`, DNS rebinding & redirect protection), rate limiting, CORS, secrets, and safe logging. |
+| [05 — Testing Strategy](./docs/05-testing-strategy.md) | Testing pyramid across Unit, Integration (Testcontainers), Worker, and Security tests, plus an end-to-end `FR-01`–`FR-12` traceability matrix. |
+| [06 — NFR, DevOps & Open Source](./docs/06-nfr-devops-and-opensource.md) | Measurable NFRs, Docker Compose topology, GitHub Actions CI design, open-source governance, and the complete Stage 0–10 delivery roadmap. |
+
+### Architecture Decision Records (ADRs)
+
+| ADR | Decision |
+| :--- | :--- |
+| [ADR-001](./docs/adr/ADR-001-modular-monolith-with-separate-worker.md) | Modular Monolith with Separate Background Worker |
+| [ADR-002](./docs/adr/ADR-002-postgresql-and-ef-core.md) | PostgreSQL and Entity Framework Core for Persistence |
+| [ADR-003](./docs/adr/ADR-003-authentication-and-authorization.md) | Authentication, Session Management, and Single-User Authorization |
+| [ADR-004](./docs/adr/ADR-004-ssrf-defense-in-depth.md) | Defense-in-Depth SSRF Protection Architecture |
+| [ADR-005](./docs/adr/ADR-005-monitor-checks-retention-and-partitioning.md) | `monitor_checks` Retention Policy and Future Partitioning Strategy |
+| [ADR-006](./docs/adr/ADR-006-react-typescript-tailwind-frontend.md) | React, TypeScript, Vite, and Tailwind CSS Frontend Stack |
+
+---
+
+## High-Level Roadmap to `v2.0.0`
+
+| Stage | Milestone | Status |
+| :--- | :--- | :--- |
+| **Stage 0** | Product Scope, Assumptions & Constraints Alignment | Completed |
+| **Stage 1** | Architecture, Database, API, Security, Testing & ADR Documentation | **In Progress (Current)** |
+| **Stage 2** | Solution Scaffolding, Domain Entities, EF Core Schema & Docker Compose | Planned |
+| **Stage 3** | Authentication, Authorization & User Isolation | Planned |
+| **Stage 4** | Monitor Management API, Validation & SSRF Pre-Validation | Planned |
+| **Stage 5** | Background Worker, Socket-Level SSRF Defense & Incident State Machine | Planned |
+| **Stage 6** | Check History, Incidents & Dashboard Summary APIs | Planned |
+| **Stage 7** | React + TypeScript + Tailwind Frontend Application | Planned |
+| **Stage 8** | Comprehensive Testing Suite (Unit, Integration, Worker, Security) | Planned |
+| **Stage 9** | Observability, Hardening, CI/CD & Documentation Polish | Planned |
+| **Stage 10** | Open-Source Governance & `v2.0.0` Release | Planned |
+
+For detailed Definition of Done (DoD) criteria for every stage, see [06 — NFR, DevOps & Open Source](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap).
