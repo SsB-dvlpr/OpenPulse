@@ -1,0 +1,32 @@
+name: openpulse
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: openpulse-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-openpulse}
+      POSTGRES_USER: ${POSTGRES_USER:-openpulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - openpulse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-openpulse} -d ${POSTGRES_DB:-openpulse}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - openpulse-net
+
+volumes:
+  openpulse_pgdata:
+    name: openpulse_pgdata
+
+networks:
+  openpulse-net:
+    name: openpulse-net
+    driver: bridge

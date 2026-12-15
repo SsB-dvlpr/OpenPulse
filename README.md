@@ -4,7 +4,7 @@
 >
 > Built from scratch with **.NET 10 LTS**, **PostgreSQL**, and **React + TypeScript** — engineered with security-first defaults, clean modular architecture, and zero vendor lock-in.
 
-[![Stage](https://img.shields.io/badge/Stage-1%20%7C%20Architecture%20%26%20Design-blue)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![Stage](https://img.shields.io/badge/Stage-2%20%7C%20Project%20Foundation%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
 [![Target Release](https://img.shields.io/badge/Target%20Release-v2.0.0-informational)](./docs/00-prd-and-mvp-scope.md)
 [![Stack](https://img.shields.io/badge/.NET%2010%20LTS%20%7C%20PostgreSQL%20%7C%20React%20%2B%20TS-512BD4)](./docs/01-system-architecture.md)
 
@@ -27,10 +27,55 @@ OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every
 
 | Field | Value |
 | :--- | :--- |
-| **Current Stage** | **Stage 1: Architecture, Design, Testing Strategy & Documentation** |
+| **Current Stage** | **Stage 2: Project Foundation (Completed)** |
 | **Target First Stable Release** | `v2.0.0` |
-| **Implementation Code** | Not started yet (scheduled to begin in Stage 2 after Stage 1 design review) |
-| **License** | Under evaluation (MIT vs. Apache 2.0 — see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
+| **Foundation Status** | `.NET 10` modular solution (7 projects), PostgreSQL Docker Compose, API `/health` & Swagger, independent Worker heartbeat, and React + TypeScript + Tailwind shell verified |
+| **License** | MIT (see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
+
+---
+
+## Local Development Quick Start
+
+### Prerequisites
+- `.NET 10` runtime/SDK (or newer SDK targeting `net10.0`)
+- `Node.js` (LTS) and `npm`
+- `Docker` and `Docker Compose`
+
+### 1. Configure Environment Variables
+```bash
+cp .env.example .env
+```
+*(On Windows PowerShell: `Copy-Item .env.example .env` — adjust local values if needed; `.env` is ignored by Git.)*
+
+### 2. Start PostgreSQL via Docker Compose
+```bash
+docker compose up -d
+docker compose ps
+```
+
+### 3. Build & Run Backend Tests
+```bash
+dotnet build OpenPulse.sln
+dotnet test OpenPulse.sln
+```
+
+### 4. Run Backend API & Worker (in separate terminals)
+```bash
+# Terminal 1 — ASP.NET Core Web API (http://localhost:5000, Swagger at /swagger, health at /health)
+dotnet run --project src/OpenPulse.Api
+
+# Terminal 2 — Independent Background Worker
+dotnet run --project src/OpenPulse.Worker
+```
+
+### 5. Run Frontend (React + Vite + Tailwind CSS)
+```bash
+cd frontend
+npm install
+npm run type-check
+npm run dev
+```
+Open `http://localhost:5173` to verify the foundation shell and live API `/health` status.
 
 ---
 
@@ -94,8 +139,8 @@ OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every
 | Stage | Milestone | Status |
 | :--- | :--- | :--- |
 | **Stage 0** | Product Scope, Assumptions & Constraints Alignment | Completed |
-| **Stage 1** | Architecture, Database, API, Security, Testing & ADR Documentation | **In Progress (Current)** |
-| **Stage 2** | Solution Scaffolding, Domain Entities, EF Core Schema & Docker Compose | Planned |
+| **Stage 1** | Architecture, Database, API, Security, Testing & ADR Documentation | Completed |
+| **Stage 2** | Solution Scaffolding, PostgreSQL Docker Compose, API/Worker/Frontend Foundation | **Completed (Current)** |
 | **Stage 3** | Authentication, Authorization & User Isolation | Planned |
 | **Stage 4** | Monitor Management API, Validation & SSRF Pre-Validation | Planned |
 | **Stage 5** | Background Worker, Socket-Level SSRF Defense & Incident State Machine | Planned |

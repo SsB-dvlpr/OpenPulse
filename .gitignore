@@ -1,0 +1,73 @@
+# ==============================================================================
+# OpenPulse V2 — Git Ignore Rules
+# ==============================================================================
+
+# Environment & Secrets (NEVER commit real secrets or local .env files)
+.env
+.env.local
+.env.*.local
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+
+# .NET Build Outputs & Artifacts
+bin/
+obj/
+out/
+[Bb]uild/
+[Rr]esults/
+TestResults/
+coverage/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.nupkg
+*.snupkg
+*.log
+*.pid
+*.seed
+*.pid.lock
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+
+# Node.js / Vite / TypeScript Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# Docker & Local Data Volumes
+docker-data/
+pgdata/
+
+# Operating System Junk
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
