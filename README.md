@@ -4,7 +4,7 @@
 >
 > Built from scratch with **.NET 10 LTS**, **PostgreSQL**, and **React + TypeScript** — engineered with security-first defaults, clean modular architecture, and zero vendor lock-in.
 
-[![Stage](https://img.shields.io/badge/Stage-2%20%7C%20Project%20Foundation%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![Stage](https://img.shields.io/badge/Stage-3%20%7C%20Domain%20%26%20Persistence%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
 [![Target Release](https://img.shields.io/badge/Target%20Release-v2.0.0-informational)](./docs/00-prd-and-mvp-scope.md)
 [![Stack](https://img.shields.io/badge/.NET%2010%20LTS%20%7C%20PostgreSQL%20%7C%20React%20%2B%20TS-512BD4)](./docs/01-system-architecture.md)
 
@@ -27,9 +27,9 @@ OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every
 
 | Field | Value |
 | :--- | :--- |
-| **Current Stage** | **Stage 2: Project Foundation (Completed)** |
+| **Current Stage** | **Stage 3: Domain & Persistence (Completed)** |
 | **Target First Stable Release** | `v2.0.0` |
-| **Foundation Status** | `.NET 10` modular solution (7 projects), PostgreSQL Docker Compose, API `/health` & Swagger, independent Worker heartbeat, and React + TypeScript + Tailwind shell verified |
+| **Completed Foundation** | Rich `.NET 10` domain model (`User`, `Monitor`, `MonitorCheck`, `Incident`, `NotificationChannel`), EF Core PostgreSQL schema & `InitialCreate` migration, Testcontainers PostgreSQL integration tests, API `/health`, Worker heartbeat, and React + TypeScript + Tailwind shell |
 | **License** | MIT (see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
 
 ---
@@ -53,13 +53,22 @@ docker compose up -d
 docker compose ps
 ```
 
-### 3. Build & Run Backend Tests
+### 3. Apply EF Core Database Migrations
+```bash
+# Apply existing migrations to local PostgreSQL
+dotnet ef database update --project src/OpenPulse.Infrastructure --startup-project src/OpenPulse.Api
+
+# (When adding future schema changes)
+dotnet ef migrations add <MigrationName> --project src/OpenPulse.Infrastructure --startup-project src/OpenPulse.Api --output-dir Persistence/Migrations
+```
+
+### 4. Build & Run Backend Tests (Unit + Testcontainers PostgreSQL Integration)
 ```bash
 dotnet build OpenPulse.sln
 dotnet test OpenPulse.sln
 ```
 
-### 4. Run Backend API & Worker (in separate terminals)
+### 5. Run Backend API & Worker (in separate terminals)
 ```bash
 # Terminal 1 — ASP.NET Core Web API (http://localhost:5000, Swagger at /swagger, health at /health)
 dotnet run --project src/OpenPulse.Api
@@ -68,7 +77,7 @@ dotnet run --project src/OpenPulse.Api
 dotnet run --project src/OpenPulse.Worker
 ```
 
-### 5. Run Frontend (React + Vite + Tailwind CSS)
+### 6. Run Frontend (React + Vite + Tailwind CSS)
 ```bash
 cd frontend
 npm install
@@ -140,8 +149,8 @@ Open `http://localhost:5173` to verify the foundation shell and live API `/healt
 | :--- | :--- | :--- |
 | **Stage 0** | Product Scope, Assumptions & Constraints Alignment | Completed |
 | **Stage 1** | Architecture, Database, API, Security, Testing & ADR Documentation | Completed |
-| **Stage 2** | Solution Scaffolding, PostgreSQL Docker Compose, API/Worker/Frontend Foundation | **Completed (Current)** |
-| **Stage 3** | Authentication, Authorization & User Isolation | Planned |
+| **Stage 2** | Solution Scaffolding, PostgreSQL Docker Compose, API/Worker/Frontend Foundation | Completed |
+| **Stage 3** | Rich Domain Model, EF Core PostgreSQL Schema, Migrations & Testcontainers DB Tests | **Completed (Current)** |
 | **Stage 4** | Monitor Management API, Validation & SSRF Pre-Validation | Planned |
 | **Stage 5** | Background Worker, Socket-Level SSRF Defense & Incident State Machine | Planned |
 | **Stage 6** | Check History, Incidents & Dashboard Summary APIs | Planned |

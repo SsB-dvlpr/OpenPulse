@@ -1,14 +1,17 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
+using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Infrastructure.Configuration;
 using OpenPulse.Infrastructure.HealthChecks;
+using OpenPulse.Infrastructure.Persistence;
 
 namespace OpenPulse.Infrastructure;
 
 /// <summary>
-/// Registers infrastructure services, database configuration binding, and health checks.
+/// Registers infrastructure services, EF Core DbContext, database configuration binding, and health checks.
 /// </summary>
 public static class DependencyInjection
 {
@@ -23,6 +26,16 @@ public static class DependencyInjection
             options.ConnectionString = resolvedConnectionString;
         });
 
+        services.AddDbContext<OpenPulseDbContext>(options =>
+        {
+            options.UseNpgsql(
+                resolvedConnectionString,
+                npgsqlOptions => npgsqlOptions.MigrationsAssembly(typeof(OpenPulseDbContext).Assembly.FullName));
+        });
+
+        services.AddScoped<IApplicationDbContext>(serviceProvider =>
+            serviceProvider.GetRequiredService<OpenPulseDbContext>());
+
         services.AddHealthChecks()
             .AddCheck("api", () => HealthCheckResult.Healthy("API process is running."), tags: ["live"])
             .AddCheck<PostgreSqlHealthCheck>("postgresql", failureStatus: HealthStatus.Unhealthy, tags: ["ready"]);
@@ -30,7 +43,7 @@ public static class DependencyInjection
         return services;
     }
 
-    private static string ResolvePostgreSqlConnectionString(IConfiguration configuration)
+    internal static string ResolvePostgreSqlConnectionString(IConfiguration configuration)
     {
         var explicitConnectionString = configuration.GetConnectionString("DefaultConnection");
         if (!string.IsNullOrWhiteSpace(explicitConnectionString))
@@ -52,7 +65,7 @@ public static class DependencyInjection
         }
 
         var portText = configuration["POSTGRES_PORT"];
-        var port = int.TryParse(portText, out var parsedPort) ? parsedPort : 5432;
+        var port = int.TryParse(portText, out var parsedPort) ? parsedPort : 5433;
 
         var builder = new NpgsqlConnectionStringBuilder
         {
