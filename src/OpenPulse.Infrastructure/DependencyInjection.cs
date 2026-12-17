@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 using OpenPulse.Application.Common.Interfaces;
+using OpenPulse.Infrastructure.Authentication;
 using OpenPulse.Infrastructure.Configuration;
 using OpenPulse.Infrastructure.HealthChecks;
 using OpenPulse.Infrastructure.Persistence;
@@ -11,7 +12,7 @@ using OpenPulse.Infrastructure.Persistence;
 namespace OpenPulse.Infrastructure;
 
 /// <summary>
-/// Registers infrastructure services, EF Core DbContext, database configuration binding, and health checks.
+/// Registers infrastructure services, EF Core DbContext, authentication services, and health checks.
 /// </summary>
 public static class DependencyInjection
 {
@@ -19,22 +20,47 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var resolvedConnectionString = ResolvePostgreSqlConnectionString(configuration);
+        services.AddOptions<DatabaseOptions>()
+            .Configure<IConfiguration>((options, config) =>
+            {
+                options.ConnectionString = ResolvePostgreSqlConnectionString(config);
+            });
 
-        services.Configure<DatabaseOptions>(options =>
-        {
-            options.ConnectionString = resolvedConnectionString;
-        });
+        services.AddOptions<JwtOptions>()
+            .Configure<IConfiguration>((options, config) =>
+            {
+                config.GetSection(JwtOptions.SectionName).Bind(options);
 
-        services.AddDbContext<OpenPulseDbContext>(options =>
+                if (string.IsNullOrWhiteSpace(options.SigningKey))
+                {
+                    options.SigningKey = config["JWT_SIGNING_KEY"] ?? string.Empty;
+                }
+
+                if (!string.IsNullOrWhiteSpace(config["JWT_ISSUER"]))
+                {
+                    options.Issuer = config["JWT_ISSUER"]!;
+                }
+
+                if (!string.IsNullOrWhiteSpace(config["JWT_AUDIENCE"]))
+                {
+                    options.Audience = config["JWT_AUDIENCE"]!;
+                }
+            });
+
+        services.AddDbContext<OpenPulseDbContext>((serviceProvider, options) =>
         {
+            var config = serviceProvider.GetRequiredService<IConfiguration>();
+            var connectionString = ResolvePostgreSqlConnectionString(config);
             options.UseNpgsql(
-                resolvedConnectionString,
+                connectionString,
                 npgsqlOptions => npgsqlOptions.MigrationsAssembly(typeof(OpenPulseDbContext).Assembly.FullName));
         });
 
         services.AddScoped<IApplicationDbContext>(serviceProvider =>
             serviceProvider.GetRequiredService<OpenPulseDbContext>());
+
+        services.AddSingleton<IPasswordHashingService, PasswordHashingService>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
 
         services.AddHealthChecks()
             .AddCheck("api", () => HealthCheckResult.Healthy("API process is running."), tags: ["live"])
