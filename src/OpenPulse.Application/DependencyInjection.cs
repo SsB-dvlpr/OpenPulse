@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Application.Common.Security;
 using OpenPulse.Application.Features.Auth;
+using OpenPulse.Application.Features.Monitoring;
 using OpenPulse.Application.Features.Monitors;
 
 namespace OpenPulse.Application;
@@ -21,6 +22,7 @@ public static class DependencyInjection
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IMonitorService, MonitorService>();
+        services.AddSingleton<IMonitoringCycleRunner, MonitoringCycleRunner>();
 
         return services;
     }

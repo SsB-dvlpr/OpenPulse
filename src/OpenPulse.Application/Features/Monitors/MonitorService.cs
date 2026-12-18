@@ -19,6 +19,7 @@ public interface IMonitorService
     Task<MonitorResponse> PauseAsync(Guid userId, Guid monitorId, CancellationToken cancellationToken = default);
     Task<MonitorResponse> ResumeAsync(Guid userId, Guid monitorId, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid userId, Guid monitorId, CancellationToken cancellationToken = default);
+    Task<PagedResult<MonitorCheckResponse>> GetChecksAsync(Guid userId, Guid monitorId, MonitorCheckHistoryQuery query, CancellationToken cancellationToken = default);
 }
 
 public sealed class MonitorService(
@@ -253,6 +254,73 @@ public sealed class MonitorService(
 
         dbContext.Monitors.Remove(monitor);
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<PagedResult<MonitorCheckResponse>> GetChecksAsync(
+        Guid userId,
+        Guid monitorId,
+        MonitorCheckHistoryQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        if (query.From.HasValue && query.To.HasValue && query.From.Value > query.To.Value)
+        {
+            throw new AppValidationException(new Dictionary<string, string[]>
+            {
+                ["from"] = ["Start timestamp 'from' cannot be later than end timestamp 'to'."]
+            });
+        }
+
+        // Strict single-user isolation (IDOR prevention): return 404 if monitor does not exist or belongs to another user.
+        var monitorOwned = await dbContext.Monitors
+            .AsNoTracking()
+            .AnyAsync(m => m.Id == monitorId && m.UserId == userId, cancellationToken);
+
+        if (!monitorOwned)
+        {
+            throw new NotFoundException($"Monitor '{monitorId}' was not found.");
+        }
+
+        var page = Math.Max(1, query.Page);
+        var pageSize = query.PageSize <= 0 ? DefaultPageSize : Math.Min(query.PageSize, MaxPageSize);
+
+        var checksQuery = dbContext.MonitorChecks
+            .AsNoTracking()
+            .Where(c => c.MonitorId == monitorId);
+
+        if (query.From.HasValue)
+        {
+            checksQuery = checksQuery.Where(c => c.CheckedAt >= query.From.Value);
+        }
+
+        if (query.To.HasValue)
+        {
+            checksQuery = checksQuery.Where(c => c.CheckedAt <= query.To.Value);
+        }
+
+        if (query.IsUp.HasValue)
+        {
+            checksQuery = checksQuery.Where(c => c.IsUp == query.IsUp.Value);
+        }
+
+        var totalCount = await checksQuery.CountAsync(cancellationToken);
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var items = await checksQuery
+            .OrderByDescending(c => c.CheckedAt)
+            .ThenByDescending(c => c.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(c => new MonitorCheckResponse(
+                c.Id,
+                c.MonitorId,
+                c.IsUp,
+                c.StatusCode.HasValue ? (int)c.StatusCode.Value : null,
+                c.ResponseTimeMs,
+                c.ErrorMessage,
+                c.CheckedAt))
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<MonitorCheckResponse>(items, page, pageSize, totalCount, totalPages);
     }
 
     private static HttpMethodType ParseHttpMethod(string httpMethod) =>

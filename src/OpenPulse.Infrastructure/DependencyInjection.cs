@@ -2,11 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Infrastructure.Authentication;
 using OpenPulse.Infrastructure.Configuration;
 using OpenPulse.Infrastructure.HealthChecks;
+using OpenPulse.Infrastructure.Monitoring;
 using OpenPulse.Infrastructure.Persistence;
 
 namespace OpenPulse.Infrastructure;
@@ -61,6 +63,28 @@ public static class DependencyInjection
 
         services.AddSingleton<IPasswordHashingService, PasswordHashingService>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+
+        services.AddOptions<MonitoringClientOptions>()
+            .Configure<IConfiguration>((options, config) =>
+            {
+                config.GetSection(MonitoringClientOptions.SectionName).Bind(options);
+            });
+
+        services.AddSingleton<IDnsResolver, SystemDnsResolver>();
+        services.AddHttpClient(MonitoringClientOptions.HttpClientName, client =>
+            {
+                // Per-monitor deadlines are strictly enforced via linked CancellationTokenSource in HttpMonitorCheckExecutor.
+                client.Timeout = Timeout.InfiniteTimeSpan;
+            })
+            .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
+            {
+                var dnsResolver = serviceProvider.GetRequiredService<IDnsResolver>();
+                var monitoringOptions = serviceProvider.GetRequiredService<IOptions<MonitoringClientOptions>>().Value;
+                return SsrfProtectedSocketsHandlerFactory.Create(dnsResolver, monitoringOptions);
+            });
+
+        services.AddScoped<IMonitorCheckExecutor, HttpMonitorCheckExecutor>();
+        services.AddScoped<IMonitorLeaseStore, PostgreSqlMonitorLeaseStore>();
 
         services.AddHealthChecks()
             .AddCheck("api", () => HealthCheckResult.Healthy("API process is running."), tags: ["live"])

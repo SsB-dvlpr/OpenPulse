@@ -131,6 +131,38 @@ public sealed class Monitor
     }
 
     /// <summary>
+    /// Records a single completed HTTP probe measurement and advances scheduling metadata
+    /// without triggering incident lifecycle transitions (incident automation belongs to Stage 6).
+    /// </summary>
+    public MonitorCheck RecordProbeMeasurement(
+        int? statusCode,
+        int responseTimeMs,
+        string? errorMessage,
+        DateTimeOffset checkedAt)
+    {
+        var check = MonitorCheck.Create(Id, statusCode, responseTimeMs, errorMessage, checkedAt);
+        _checks.Add(check);
+
+        LastCheckedAt = checkedAt;
+        NextCheckAt = checkedAt.AddSeconds(IntervalSeconds);
+        LockedUntil = null;
+        UpdatedAt = checkedAt;
+
+        if (check.IsUp)
+        {
+            Status = MonitorStatus.Up;
+            ConsecutiveFailures = 0;
+        }
+        else
+        {
+            Status = MonitorStatus.Down;
+            ConsecutiveFailures++;
+        }
+
+        return check;
+    }
+
+    /// <summary>
     /// Applies a completed HTTP check result, updates scheduling metadata,
     /// and enforces the 3-consecutive-failure incident open / first-2xx auto-resolve rules.
     /// </summary>

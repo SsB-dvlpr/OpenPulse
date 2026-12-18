@@ -137,6 +137,34 @@ public static class MonitorEndpoints
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapGet("/{id:guid}/checks", async (
+            Guid id,
+            int? page,
+            int? pageSize,
+            DateTimeOffset? from,
+            DateTimeOffset? to,
+            bool? isUp,
+            ICurrentUserService currentUserService,
+            IMonitorService monitorService,
+            CancellationToken cancellationToken) =>
+        {
+            var userId = currentUserService.GetRequiredUserId();
+            var query = new MonitorCheckHistoryQuery(
+                Page: page ?? 1,
+                PageSize: pageSize ?? 20,
+                From: from,
+                To: to,
+                IsUp: isUp);
+            var checks = await monitorService.GetChecksAsync(userId, id, query, cancellationToken);
+            return Results.Ok(checks);
+        })
+        .WithName("GetMonitorChecks")
+        .WithSummary("Get paginated check execution history for a monitor owned by the authenticated user")
+        .Produces<PagedResult<MonitorCheckResponse>>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
         return group;
     }
 }

@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpenPulse.Domain\OpenPulse.Domain.csproj" />
     <ProjectReference Include="..\..\src\OpenPulse.Application\OpenPulse.Application.csproj" />
+    <ProjectReference Include="..\..\src\OpenPulse.Infrastructure\OpenPulse.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,3 +1,4 @@
+using OpenPulse.Application;
 using OpenPulse.Infrastructure;
 using OpenPulse.Infrastructure.Configuration;
 using OpenPulse.Worker;
@@ -15,8 +16,9 @@ builder.Logging.AddSimpleConsole(options =>
 
 builder.Services.Configure<WorkerOptions>(
     builder.Configuration.GetSection(WorkerOptions.SectionName));
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddHostedService<MonitorSchedulerHeartbeatService>();
+builder.Services.AddHostedService<MonitorSchedulerService>();
 
 var host = builder.Build();
 await host.RunAsync();

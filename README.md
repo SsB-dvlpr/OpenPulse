@@ -4,7 +4,7 @@
 >
 > Built from scratch with **.NET 10 LTS**, **PostgreSQL**, and **React + TypeScript** — engineered with security-first defaults, clean modular architecture, and zero vendor lock-in.
 
-[![Stage](https://img.shields.io/badge/Stage-4%20%7C%20Backend%20Core%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![Stage](https://img.shields.io/badge/Stage-5%20%7C%20Monitoring%20Engine%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
 [![Target Release](https://img.shields.io/badge/Target%20Release-v2.0.0-informational)](./docs/00-prd-and-mvp-scope.md)
 [![Stack](https://img.shields.io/badge/.NET%2010%20LTS%20%7C%20PostgreSQL%20%7C%20React%20%2B%20TS-512BD4)](./docs/01-system-architecture.md)
 
@@ -27,9 +27,9 @@ OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every
 
 | Field | Value |
 | :--- | :--- |
-| **Current Stage** | **Stage 4: Backend Core (Completed)** |
+| **Current Stage** | **Stage 5: Monitoring Engine (Completed)** |
 | **Target First Stable Release** | `v2.0.0` |
-| **Completed Foundation** | Rich `.NET 10` domain model, EF Core PostgreSQL schema & migrations, JWT Bearer + HttpOnly refresh cookie auth (`/api/auth/*`), Monitor CRUD + Pause/Resume (`/api/monitors/*`), FluentValidation + input-level SSRF guard, RFC 7807 `ProblemDetails`, Swagger UI with JWT Bearer auth, and Testcontainers API/IDOR/SSRF integration tests |
+| **Completed Foundation** | Rich `.NET 10` domain model, EF Core PostgreSQL schema & migrations, JWT Bearer + HttpOnly refresh cookie auth, Monitor CRUD + Pause/Resume + Check History API, background `MonitorSchedulerService` with bounded concurrency (`SemaphoreSlim`), atomic PostgreSQL leasing (`FOR UPDATE SKIP LOCKED`), socket-level SSRF `ConnectCallback` protection (`AllowAutoRedirect = false`), and Unit/Worker/Testcontainers suites |
 | **License** | MIT (see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
 
 ---
@@ -86,10 +86,20 @@ npm run dev
 ```
 Open `http://localhost:5173` for the React foundation shell, or `http://localhost:5000/swagger` for interactive OpenAPI / Swagger UI testing (click **Authorize** and paste the JWT returned by `POST /api/auth/register` or `POST /api/auth/login`).
 
-### Implemented Stage 4 API Endpoints
+### Implemented API Endpoints (Stages 4–5)
 - **Auth:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`
-- **Monitors (Authenticated & User-Isolated):** `POST /api/monitors`, `GET /api/monitors`, `GET /api/monitors/{id}`, `PUT /api/monitors/{id}`, `POST /api/monitors/{id}/pause`, `POST /api/monitors/{id}/resume`, `DELETE /api/monitors/{id}`
+- **Monitors & History (Authenticated & User-Isolated):** `POST /api/monitors`, `GET /api/monitors`, `GET /api/monitors/{id}`, `PUT /api/monitors/{id}`, `POST /api/monitors/{id}/pause`, `POST /api/monitors/{id}/resume`, `DELETE /api/monitors/{id}`, `GET /api/monitors/{id}/checks`
 - **Health:** `GET /health`, `GET /health/live`
+
+### Configuring & Running `OpenPulse.Worker`
+`OpenPulse.Worker` polls PostgreSQL on a `PeriodicTimer` tick, claims due active monitors via `FOR UPDATE SKIP LOCKED`, and executes bounded concurrent `GET`/`HEAD` probes protected by a custom `SocketsHttpHandler.ConnectCallback` (resolving DNS once, blocking loopback/private/link-local/cloud metadata IP ranges to mitigate DNS Rebinding, and enforcing `AllowAutoRedirect = false` + `HttpCompletionOption.ResponseHeadersRead`).
+
+Configure via `.env` or environment variables:
+- `Worker__PollingIntervalSeconds` (default: `10`)
+- `Worker__MaxConcurrency` (default: `10`)
+- `Worker__BatchSize` (default: `50`)
+- `Monitoring__AllowPrivateNetworkTargets` (default: `false` — keep `false` unless intentionally monitoring trusted private LAN hosts)
+- `Monitoring__MaxTransientNetworkRetries` (default: `1` — applies only to transient socket errors, never timeouts or HTTP `3xx`/`4xx`/`5xx`)
 
 ---
 
@@ -156,8 +166,8 @@ Open `http://localhost:5173` for the React foundation shell, or `http://localhos
 | **Stage 1** | Architecture, Database, API, Security, Testing & ADR Documentation | Completed |
 | **Stage 2** | Solution Scaffolding, PostgreSQL Docker Compose, API/Worker/Frontend Foundation | Completed |
 | **Stage 3** | Rich Domain Model, EF Core PostgreSQL Schema, Migrations & Testcontainers DB Tests | Completed |
-| **Stage 4** | Auth (`/api/auth/*`), Monitor CRUD + Pause/Resume, FluentValidation, SSRF Guard & ProblemDetails | **Completed (Current)** |
-| **Stage 5** | Background Worker, Socket-Level SSRF Defense & Incident State Machine | Planned |
+| **Stage 4** | Auth (`/api/auth/*`), Monitor CRUD + Pause/Resume, FluentValidation, SSRF Guard & ProblemDetails | Completed |
+| **Stage 5** | Background Monitoring Engine, Socket-Level SSRF `ConnectCallback`, Scheduler & Check History API | **Completed (Current)** |
 | **Stage 6** | Check History, Incidents & Dashboard Summary APIs | Planned |
 | **Stage 7** | React + TypeScript + Tailwind Frontend Application | Planned |
 | **Stage 8** | Comprehensive Testing Suite (Unit, Integration, Worker, Security) | Planned |
