@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Application.Common.Security;
 using OpenPulse.Application.Features.Auth;
+using OpenPulse.Application.Features.Dashboard;
+using OpenPulse.Application.Features.Incidents;
 using OpenPulse.Application.Features.Monitoring;
 using OpenPulse.Application.Features.Monitors;
 
@@ -22,6 +24,9 @@ public static class DependencyInjection
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IMonitorService, MonitorService>();
+        services.AddScoped<IIncidentService, IncidentService>();
+        services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IncidentLifecycleCoordinator>();
         services.AddSingleton<IMonitoringCycleRunner, MonitoringCycleRunner>();
 
         return services;

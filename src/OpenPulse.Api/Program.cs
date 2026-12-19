@@ -97,6 +97,8 @@ app.UseAuthorization();
 
 app.MapAuthEndpoints();
 app.MapMonitorEndpoints();
+app.MapIncidentEndpoints();
+app.MapDashboardEndpoints();
 
 // Full health endpoint: verifies both API liveness and live PostgreSQL connectivity.
 app.MapHealthChecks("/health", new HealthCheckOptions

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenPulse.Application.Common.Interfaces;
+using OpenPulse.Domain.Enums;
 using DomainMonitor = OpenPulse.Domain.Entities.Monitor;
 
 namespace OpenPulse.Application.Features.Monitoring;
@@ -9,7 +10,9 @@ namespace OpenPulse.Application.Features.Monitoring;
 public sealed record MonitoringCycleSummary(
     int ClaimedCount,
     int SucceededCount,
-    int FailedCount);
+    int FailedCount,
+    int IncidentsOpenedCount = 0,
+    int IncidentsResolvedCount = 0);
 
 public interface IMonitoringCycleRunner
 {
@@ -21,8 +24,8 @@ public interface IMonitoringCycleRunner
 
 /// <summary>
 /// Coordinates a single scheduling tick: claims due active monitors atomically,
-/// executes checks concurrently under a bounded SemaphoreSlim limit, and persists
-/// MonitorCheck rows using isolated per-check DI scopes (preventing captive DbContext bugs).
+/// executes checks concurrently under a bounded SemaphoreSlim limit, persists MonitorCheck
+/// and Incident transitions atomically per isolated DI scope, and dispatches notifications safely.
 /// </summary>
 public sealed class MonitoringCycleRunner(
     IServiceScopeFactory serviceScopeFactory,
@@ -45,11 +48,13 @@ public sealed class MonitoringCycleRunner(
 
         if (dueMonitors.Count == 0)
         {
-            return new MonitoringCycleSummary(0, 0, 0);
+            return new MonitoringCycleSummary(0, 0, 0, 0, 0);
         }
 
         var succeeded = 0;
         var failed = 0;
+        var incidentsOpened = 0;
+        var incidentsResolved = 0;
 
         using var semaphore = new SemaphoreSlim(effectiveConcurrency, effectiveConcurrency);
 
@@ -58,14 +63,24 @@ public sealed class MonitoringCycleRunner(
             await semaphore.WaitAsync(cancellationToken);
             try
             {
-                var isSuccess = await ExecuteAndPersistSingleMonitorAsync(monitor, cancellationToken);
-                if (isSuccess)
+                var checkOutcome = await ExecuteAndPersistSingleMonitorAsync(monitor, cancellationToken);
+                if (checkOutcome.IsSuccess)
                 {
                     Interlocked.Increment(ref succeeded);
                 }
                 else
                 {
                     Interlocked.Increment(ref failed);
+                }
+
+                if (checkOutcome.OpenedIncident)
+                {
+                    Interlocked.Increment(ref incidentsOpened);
+                }
+
+                if (checkOutcome.ResolvedIncident)
+                {
+                    Interlocked.Increment(ref incidentsResolved);
                 }
             }
             finally
@@ -76,10 +91,15 @@ public sealed class MonitoringCycleRunner(
 
         await Task.WhenAll(tasks);
 
-        return new MonitoringCycleSummary(dueMonitors.Count, succeeded, failed);
+        return new MonitoringCycleSummary(
+            dueMonitors.Count,
+            succeeded,
+            failed,
+            incidentsOpened,
+            incidentsResolved);
     }
 
-    private async Task<bool> ExecuteAndPersistSingleMonitorAsync(
+    private async Task<SingleCheckCycleResult> ExecuteAndPersistSingleMonitorAsync(
         DomainMonitor leasedMonitor,
         CancellationToken cancellationToken)
     {
@@ -88,6 +108,7 @@ public sealed class MonitoringCycleRunner(
             await using var scope = serviceScopeFactory.CreateAsyncScope();
             var executor = scope.ServiceProvider.GetRequiredService<IMonitorCheckExecutor>();
             var dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+            var incidentCoordinator = scope.ServiceProvider.GetRequiredService<IncidentLifecycleCoordinator>();
 
             var result = await executor.ExecuteAsync(leasedMonitor, cancellationToken);
 
@@ -99,27 +120,50 @@ public sealed class MonitoringCycleRunner(
                 logger.LogInformation(
                     "Monitor {MonitorId} was deleted while its check was in flight; skipping persistence.",
                     leasedMonitor.Id);
-                return result.IsSuccess;
+                return new SingleCheckCycleResult(result.IsSuccess, false, false);
             }
 
-            // Stage 5 boundary: record check & update monitor schedule/status without opening incidents (Stage 6).
-            var check = trackedMonitor.RecordProbeMeasurement(
-                result.StatusCode,
-                result.ResponseTimeMs,
-                result.ErrorMessage,
-                result.CheckedAt);
+            if (!trackedMonitor.IsActive)
+            {
+                logger.LogInformation(
+                    "Monitor {MonitorId} was paused while its check was in flight; skipping incident evaluation.",
+                    leasedMonitor.Id);
+                return new SingleCheckCycleResult(result.IsSuccess, false, false);
+            }
 
-            dbContext.MonitorChecks.Add(check);
+            var activeOpenIncident = await dbContext.Incidents
+                .SingleOrDefaultAsync(
+                    i => i.MonitorId == trackedMonitor.Id && i.Status == IncidentStatus.Open,
+                    cancellationToken);
+
+            var outcome = incidentCoordinator.EvaluateCheck(trackedMonitor, result, activeOpenIncident);
+
+            dbContext.MonitorChecks.Add(outcome.Check);
+            if (outcome.OpenedIncident is not null)
+            {
+                dbContext.Incidents.Add(outcome.OpenedIncident);
+            }
+
+            // Persist check record, monitor status/counter, and incident transition atomically.
             await dbContext.SaveChangesAsync(cancellationToken);
 
             logger.LogDebug(
-                "Check persisted for Monitor {MonitorId}: IsUp={IsUp}, StatusCode={StatusCode}, LatencyMs={LatencyMs}",
+                "Check persisted for Monitor {MonitorId}: IsUp={IsUp}, StatusCode={StatusCode}, LatencyMs={LatencyMs}, ConsecutiveFailures={ConsecutiveFailures}, OpenedIncident={OpenedIncidentId}, ResolvedIncident={ResolvedIncidentId}",
                 trackedMonitor.Id,
-                check.IsUp,
-                check.StatusCode,
-                check.ResponseTimeMs);
+                outcome.Check.IsUp,
+                outcome.Check.StatusCode,
+                outcome.Check.ResponseTimeMs,
+                trackedMonitor.ConsecutiveFailures,
+                outcome.OpenedIncident?.Id,
+                outcome.ResolvedIncident?.Id);
 
-            return result.IsSuccess;
+            // Dispatch notifications AFTER atomic DB commit with strict fault isolation.
+            await incidentCoordinator.DispatchNotificationsSafelyAsync(trackedMonitor, outcome, cancellationToken);
+
+            return new SingleCheckCycleResult(
+                result.IsSuccess,
+                outcome.OpenedIncident is not null,
+                outcome.ResolvedIncident is not null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -127,12 +171,16 @@ public sealed class MonitoringCycleRunner(
         }
         catch (Exception ex)
         {
-            // Never allow a single faulty target or transient DB error to crash the scheduler cycle.
             logger.LogError(
                 ex,
                 "Unexpected error while executing or persisting check for Monitor {MonitorId}.",
                 leasedMonitor.Id);
-            return false;
+            return new SingleCheckCycleResult(false, false, false);
         }
     }
+
+    private readonly record struct SingleCheckCycleResult(
+        bool IsSuccess,
+        bool OpenedIncident,
+        bool ResolvedIncident);
 }

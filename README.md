@@ -4,7 +4,7 @@
 >
 > Built from scratch with **.NET 10 LTS**, **PostgreSQL**, and **React + TypeScript** — engineered with security-first defaults, clean modular architecture, and zero vendor lock-in.
 
-[![Stage](https://img.shields.io/badge/Stage-5%20%7C%20Monitoring%20Engine%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![Stage](https://img.shields.io/badge/Stage-6%20%7C%20Incident%20Management%20%26%20Dashboard%20API%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
 [![Target Release](https://img.shields.io/badge/Target%20Release-v2.0.0-informational)](./docs/00-prd-and-mvp-scope.md)
 [![Stack](https://img.shields.io/badge/.NET%2010%20LTS%20%7C%20PostgreSQL%20%7C%20React%20%2B%20TS-512BD4)](./docs/01-system-architecture.md)
 
@@ -27,9 +27,9 @@ OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every
 
 | Field | Value |
 | :--- | :--- |
-| **Current Stage** | **Stage 5: Monitoring Engine (Completed)** |
+| **Current Stage** | **Stage 6: Incident Management & Dashboard API (Completed)** |
 | **Target First Stable Release** | `v2.0.0` |
-| **Completed Foundation** | Rich `.NET 10` domain model, EF Core PostgreSQL schema & migrations, JWT Bearer + HttpOnly refresh cookie auth, Monitor CRUD + Pause/Resume + Check History API, background `MonitorSchedulerService` with bounded concurrency (`SemaphoreSlim`), atomic PostgreSQL leasing (`FOR UPDATE SKIP LOCKED`), socket-level SSRF `ConnectCallback` protection (`AllowAutoRedirect = false`), and Unit/Worker/Testcontainers suites |
+| **Completed Foundation** | Complete `.NET 10` backend MVP: rich domain model, EF Core PostgreSQL schema & migrations, JWT Bearer + HttpOnly refresh cookie auth, Monitor CRUD + Pause/Resume + Check History API, `MonitorSchedulerService` with SSRF `ConnectCallback` protection, 3-failure Incident lifecycle engine + `INotificationDispatcher` extensibility boundary, Incidents & Dashboard Summary APIs, and full Unit/Worker/Testcontainers suites |
 | **License** | MIT (see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
 
 ---
@@ -86,10 +86,16 @@ npm run dev
 ```
 Open `http://localhost:5173` for the React foundation shell, or `http://localhost:5000/swagger` for interactive OpenAPI / Swagger UI testing (click **Authorize** and paste the JWT returned by `POST /api/auth/register` or `POST /api/auth/login`).
 
-### Implemented API Endpoints (Stages 4–5)
+### Implemented API Endpoints (Stages 4–6 — Complete Backend MVP)
 - **Auth:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`
 - **Monitors & History (Authenticated & User-Isolated):** `POST /api/monitors`, `GET /api/monitors`, `GET /api/monitors/{id}`, `PUT /api/monitors/{id}`, `POST /api/monitors/{id}/pause`, `POST /api/monitors/{id}/resume`, `DELETE /api/monitors/{id}`, `GET /api/monitors/{id}/checks`
+- **Incidents & Dashboard (Authenticated & User-Isolated):** `GET /api/incidents`, `GET /api/monitors/{id}/incidents`, `GET /api/dashboard/summary`
 - **Health:** `GET /health`, `GET /health/live`
+
+### Incident Lifecycle & Notification Extensibility
+- **3-Consecutive-Failure Threshold:** 1–2 transient failures update monitor state without opening an incident. On the **3rd consecutive failure**, exactly **1** `Open` incident is created (enforced in both domain logic and PostgreSQL partial unique index `ux_incidents_monitor_open`). Additional failures increment `failure_count` without creating duplicates.
+- **Automatic Recovery:** The first subsequent HTTP `2xx` check resets `consecutive_failures` to `0` and transitions the open incident to `Resolved` with `resolved_at` recorded atomically.
+- **Notification Extensibility (`v2.0.0` Boundary):** `INotificationDispatcher` (`NotifyIncidentOpenedAsync`, `NotifyIncidentResolvedAsync`) is triggered with strict fault isolation after DB commit. `v2.0.0` uses `LoggingNotificationDispatcher` (no external SMTP/Webhook calls); `v2.1+` plugs in Email/Discord/Telegram/Webhook providers via DI.
 
 ### Configuring & Running `OpenPulse.Worker`
 `OpenPulse.Worker` polls PostgreSQL on a `PeriodicTimer` tick, claims due active monitors via `FOR UPDATE SKIP LOCKED`, and executes bounded concurrent `GET`/`HEAD` probes protected by a custom `SocketsHttpHandler.ConnectCallback` (resolving DNS once, blocking loopback/private/link-local/cloud metadata IP ranges to mitigate DNS Rebinding, and enforcing `AllowAutoRedirect = false` + `HttpCompletionOption.ResponseHeadersRead`).
@@ -167,8 +173,8 @@ Configure via `.env` or environment variables:
 | **Stage 2** | Solution Scaffolding, PostgreSQL Docker Compose, API/Worker/Frontend Foundation | Completed |
 | **Stage 3** | Rich Domain Model, EF Core PostgreSQL Schema, Migrations & Testcontainers DB Tests | Completed |
 | **Stage 4** | Auth (`/api/auth/*`), Monitor CRUD + Pause/Resume, FluentValidation, SSRF Guard & ProblemDetails | Completed |
-| **Stage 5** | Background Monitoring Engine, Socket-Level SSRF `ConnectCallback`, Scheduler & Check History API | **Completed (Current)** |
-| **Stage 6** | Check History, Incidents & Dashboard Summary APIs | Planned |
+| **Stage 5** | Background Monitoring Engine, Socket-Level SSRF `ConnectCallback`, Scheduler & Check History API | Completed |
+| **Stage 6** | Incident Lifecycle Engine, Notification Foundation, Incidents & Dashboard Summary APIs | **Completed (Current)** |
 | **Stage 7** | React + TypeScript + Tailwind Frontend Application | Planned |
 | **Stage 8** | Comprehensive Testing Suite (Unit, Integration, Worker, Security) | Planned |
 | **Stage 9** | Observability, Hardening, CI/CD & Documentation Polish | Planned |

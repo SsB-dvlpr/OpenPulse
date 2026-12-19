@@ -9,6 +9,7 @@ using OpenPulse.Infrastructure.Authentication;
 using OpenPulse.Infrastructure.Configuration;
 using OpenPulse.Infrastructure.HealthChecks;
 using OpenPulse.Infrastructure.Monitoring;
+using OpenPulse.Infrastructure.Notifications;
 using OpenPulse.Infrastructure.Persistence;
 
 namespace OpenPulse.Infrastructure;
@@ -85,6 +86,7 @@ public static class DependencyInjection
 
         services.AddScoped<IMonitorCheckExecutor, HttpMonitorCheckExecutor>();
         services.AddScoped<IMonitorLeaseStore, PostgreSqlMonitorLeaseStore>();
+        services.AddSingleton<INotificationDispatcher, LoggingNotificationDispatcher>();
 
         services.AddHealthChecks()
             .AddCheck("api", () => HealthCheckResult.Healthy("API process is running."), tags: ["live"])

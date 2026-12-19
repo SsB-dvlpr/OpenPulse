@@ -61,11 +61,13 @@ public sealed class MonitorSchedulerService(
             if (summary.ClaimedCount > 0)
             {
                 logger.LogInformation(
-                    "Scheduler tick completed in {ElapsedMs}ms: Claimed={Claimed}, Succeeded={Succeeded}, Failed={Failed}.",
+                    "Scheduler tick completed in {ElapsedMs}ms: Claimed={Claimed}, Succeeded={Succeeded}, Failed={Failed}, IncidentsOpened={IncidentsOpened}, IncidentsResolved={IncidentsResolved}.",
                     stopwatch.ElapsedMilliseconds,
                     summary.ClaimedCount,
                     summary.SucceededCount,
-                    summary.FailedCount);
+                    summary.FailedCount,
+                    summary.IncidentsOpenedCount,
+                    summary.IncidentsResolvedCount);
             }
             else
             {
