@@ -4,7 +4,7 @@
 >
 > Built from scratch with **.NET 10 LTS**, **PostgreSQL**, and **React + TypeScript** — engineered with security-first defaults, clean modular architecture, and zero vendor lock-in.
 
-[![Stage](https://img.shields.io/badge/Stage-6%20%7C%20Incident%20Management%20%26%20Dashboard%20API%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![Stage](https://img.shields.io/badge/Stage-7%20%7C%20Frontend%20Application%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
 [![Target Release](https://img.shields.io/badge/Target%20Release-v2.0.0-informational)](./docs/00-prd-and-mvp-scope.md)
 [![Stack](https://img.shields.io/badge/.NET%2010%20LTS%20%7C%20PostgreSQL%20%7C%20React%20%2B%20TS-512BD4)](./docs/01-system-architecture.md)
 
@@ -27,9 +27,9 @@ OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every
 
 | Field | Value |
 | :--- | :--- |
-| **Current Stage** | **Stage 6: Incident Management & Dashboard API (Completed)** |
+| **Current Stage** | **Stage 7: Frontend Application (Completed)** |
 | **Target First Stable Release** | `v2.0.0` |
-| **Completed Foundation** | Complete `.NET 10` backend MVP: rich domain model, EF Core PostgreSQL schema & migrations, JWT Bearer + HttpOnly refresh cookie auth, Monitor CRUD + Pause/Resume + Check History API, `MonitorSchedulerService` with SSRF `ConnectCallback` protection, 3-failure Incident lifecycle engine + `INotificationDispatcher` extensibility boundary, Incidents & Dashboard Summary APIs, and full Unit/Worker/Testcontainers suites |
+| **Completed Foundation** | Full-stack OpenPulse V2 MVP: `.NET 10` API & Background Worker, EF Core PostgreSQL schema & migrations, JWT Bearer + HttpOnly refresh cookie auth, Monitor CRUD + Check History, SSRF `ConnectCallback` protection, 3-failure Incident engine + `INotificationDispatcher`, Dashboard Summary API, and full React + TypeScript + Tailwind CSS SPA with Recharts latency charts, Dark/Light mode, and Vitest test suite |
 | **License** | MIT (see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
 
 ---
@@ -77,14 +77,18 @@ dotnet run --project src/OpenPulse.Api
 dotnet run --project src/OpenPulse.Worker
 ```
 
-### 6. Run Frontend (React + Vite + Tailwind CSS)
+### 6. Run Frontend (React + TypeScript + Vite + Tailwind CSS)
 ```bash
 cd frontend
+cp .env.example .env # (PowerShell: Copy-Item .env.example .env)
 npm install
 npm run type-check
+npm run lint
+npm test
+npm run build
 npm run dev
 ```
-Open `http://localhost:5173` for the React foundation shell, or `http://localhost:5000/swagger` for interactive OpenAPI / Swagger UI testing (click **Authorize** and paste the JWT returned by `POST /api/auth/register` or `POST /api/auth/login`).
+Open `http://localhost:5173` for the full OpenPulse V2 web application (Register, Login, Dashboard, Monitors CRUD + Pause/Resume, Monitor Details with Recharts latency graph, Incidents, Settings with Light/Dark/System theme & auto-refresh, and Profile), or `http://localhost:5000/swagger` for interactive OpenAPI / Swagger UI testing.
 
 ### Implemented API Endpoints (Stages 4–6 — Complete Backend MVP)
 - **Auth:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`
@@ -174,8 +178,8 @@ Configure via `.env` or environment variables:
 | **Stage 3** | Rich Domain Model, EF Core PostgreSQL Schema, Migrations & Testcontainers DB Tests | Completed |
 | **Stage 4** | Auth (`/api/auth/*`), Monitor CRUD + Pause/Resume, FluentValidation, SSRF Guard & ProblemDetails | Completed |
 | **Stage 5** | Background Monitoring Engine, Socket-Level SSRF `ConnectCallback`, Scheduler & Check History API | Completed |
-| **Stage 6** | Incident Lifecycle Engine, Notification Foundation, Incidents & Dashboard Summary APIs | **Completed (Current)** |
-| **Stage 7** | React + TypeScript + Tailwind Frontend Application | Planned |
+| **Stage 6** | Incident Lifecycle Engine, Notification Foundation, Incidents & Dashboard Summary APIs | Completed |
+| **Stage 7** | React + TypeScript + Tailwind Frontend Application (Auth, Dashboard, Monitors, Charts, Dark Mode & Vitest) | **Completed (Current)** |
 | **Stage 8** | Comprehensive Testing Suite (Unit, Integration, Worker, Security) | Planned |
 | **Stage 9** | Observability, Hardening, CI/CD & Documentation Polish | Planned |
 | **Stage 10** | Open-Source Governance & `v2.0.0` Release | Planned |

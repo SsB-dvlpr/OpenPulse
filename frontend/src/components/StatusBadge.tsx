@@ -1,39 +1,68 @@
-import type { HealthStatusValue } from '../types/health';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  PauseCircle,
+  XCircle,
+} from 'lucide-react';
+import type { IncidentStatus, MonitorStatus } from '../types/api';
 
-type BadgeState = HealthStatusValue | 'Checking' | 'Offline';
+type AnyStatus = MonitorStatus | IncidentStatus;
 
 interface StatusBadgeProps {
-  status: BadgeState;
+  status: AnyStatus;
 }
 
-const STATUS_STYLES: Record<BadgeState, string> = {
-  Healthy:
-    'bg-emerald-500/15 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300',
-  Degraded:
-    'bg-amber-500/15 text-amber-700 ring-amber-500/30 dark:text-amber-300',
-  Unhealthy:
-    'bg-rose-500/15 text-rose-700 ring-rose-500/30 dark:text-rose-300',
-  Checking:
-    'bg-sky-500/15 text-sky-700 ring-sky-500/30 dark:text-sky-300',
-  Offline:
-    'bg-slate-500/15 text-slate-700 ring-slate-500/30 dark:text-slate-300',
-};
-
-const DOT_STYLES: Record<BadgeState, string> = {
-  Healthy: 'bg-emerald-500',
-  Degraded: 'bg-amber-500',
-  Unhealthy: 'bg-rose-500',
-  Checking: 'bg-sky-500 animate-pulse',
-  Offline: 'bg-slate-400',
+const BADGE_CONFIG: Record<
+  AnyStatus,
+  { classes: string; label: string; Icon: typeof CheckCircle2 }
+> = {
+  Up: {
+    classes:
+      'bg-emerald-500/12 text-emerald-700 ring-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300',
+    label: 'Up',
+    Icon: CheckCircle2,
+  },
+  Down: {
+    classes:
+      'bg-rose-500/12 text-rose-700 ring-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300',
+    label: 'Down',
+    Icon: XCircle,
+  },
+  Paused: {
+    classes:
+      'bg-slate-500/12 text-slate-700 ring-slate-500/30 dark:bg-slate-500/20 dark:text-slate-300',
+    label: 'Paused',
+    Icon: PauseCircle,
+  },
+  Pending: {
+    classes:
+      'bg-amber-500/12 text-amber-700 ring-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
+    label: 'Pending',
+    Icon: Clock,
+  },
+  Open: {
+    classes:
+      'bg-rose-500/12 text-rose-700 ring-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300',
+    label: 'Open',
+    Icon: AlertTriangle,
+  },
+  Resolved: {
+    classes:
+      'bg-emerald-500/12 text-emerald-700 ring-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300',
+    label: 'Resolved',
+    Icon: CheckCircle2,
+  },
 };
 
 export function StatusBadge({ status }: StatusBadgeProps) {
+  const { classes, label, Icon } = BADGE_CONFIG[status];
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${STATUS_STYLES[status]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${classes}`}
     >
-      <span className={`h-2 w-2 rounded-full ${DOT_STYLES[status]}`} />
-      {status}
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
     </span>
   );
 }
