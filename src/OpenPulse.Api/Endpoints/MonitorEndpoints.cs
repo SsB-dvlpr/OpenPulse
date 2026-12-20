@@ -1,3 +1,4 @@
+using OpenPulse.Api.Configuration;
 using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Application.Common.Models;
 using OpenPulse.Application.Features.Monitors;
@@ -11,7 +12,8 @@ public static class MonitorEndpoints
     {
         var group = app.MapGroup("/api/monitors")
             .WithTags("Monitors")
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .RequireRateLimiting(RateLimitingOptions.ApiGeneralPolicy);
 
         group.MapPost("/", async (
             CreateMonitorRequest request,

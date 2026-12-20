@@ -1,10 +1,16 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using OpenPulse.Api.Configuration;
 using OpenPulse.Api.Endpoints;
 using OpenPulse.Api.Middleware;
 using OpenPulse.Api.OpenApi;
@@ -21,6 +27,22 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Fail-fast at API startup if JWT signing key is missing or weaker than 256 bits (32 bytes).
+builder.Services
+    .AddOptions<JwtOptions>()
+    .Validate(
+        jwt => !string.IsNullOrWhiteSpace(jwt.SigningKey) &&
+               Encoding.UTF8.GetBytes(jwt.SigningKey).Length >= JwtOptions.MinimumSigningKeyBytes,
+        $"Jwt:SigningKey (or JWT_SIGNING_KEY) must be configured and at least {JwtOptions.MinimumSigningKeyBytes} bytes long. Copy .env.example to .env and set a strong signing key.")
+    .ValidateOnStart();
+
+builder.Services
+    .AddOptions<RateLimitingOptions>()
+    .Configure<IConfiguration>((options, config) =>
+    {
+        config.GetSection(RateLimitingOptions.SectionName).Bind(options);
+    });
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -60,12 +82,102 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var rlOptions = context.HttpContext.RequestServices
+            .GetRequiredService<IOptions<RateLimitingOptions>>().Value;
+
+        var retryAfterSeconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+            ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+            : Math.Max(1, rlOptions.AuthWindowSeconds);
+
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.Headers.RetryAfter =
+            retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+
+        var traceId = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
+        var problem = new ProblemDetails
+        {
+            Type = "https://openpulse.dev/errors/rate-limit-exceeded",
+            Title = "Too many requests.",
+            Status = StatusCodes.Status429TooManyRequests,
+            Detail = $"Rate limit exceeded. Please retry after {retryAfterSeconds} seconds.",
+            Instance = context.HttpContext.Request.Path
+        };
+        problem.Extensions["traceId"] = traceId;
+        problem.Extensions["retryAfterSeconds"] = retryAfterSeconds;
+
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            problem,
+            options: null,
+            contentType: "application/problem+json; charset=utf-8",
+            cancellationToken: cancellationToken);
+    };
+
+    options.AddPolicy(RateLimitingOptions.AuthStrictPolicy, httpContext =>
+    {
+        var rlOptions = httpContext.RequestServices
+            .GetRequiredService<IOptions<RateLimitingOptions>>().Value;
+
+        if (!rlOptions.Enabled)
+        {
+            return RateLimitPartition.GetNoLimiter("disabled");
+        }
+
+        var partitionKey = ResolveClientIpPartitionKey(httpContext);
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = Math.Max(1, rlOptions.AuthPermitLimit),
+                Window = TimeSpan.FromSeconds(Math.Max(1, rlOptions.AuthWindowSeconds)),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+
+    options.AddPolicy(RateLimitingOptions.ApiGeneralPolicy, httpContext =>
+    {
+        var rlOptions = httpContext.RequestServices
+            .GetRequiredService<IOptions<RateLimitingOptions>>().Value;
+
+        if (!rlOptions.Enabled)
+        {
+            return RateLimitPartition.GetNoLimiter("disabled");
+        }
+
+        var userSubject = httpContext.User.FindFirstValue("sub")
+            ?? httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var partitionKey = !string.IsNullOrWhiteSpace(userSubject)
+            ? $"user:{userSubject}"
+            : $"ip:{ResolveClientIpPartitionKey(httpContext)}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = Math.Max(1, rlOptions.ApiPermitLimit),
+                Window = TimeSpan.FromSeconds(Math.Max(1, rlOptions.ApiWindowSeconds)),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
+
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 });
 
 var allowedOrigins = ResolveAllowedOrigins(builder.Configuration);
+ValidateCorsOrigins(allowedOrigins);
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendPolicy", policy =>
@@ -80,6 +192,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -94,6 +207,7 @@ if (app.Environment.IsDevelopment())
 app.UseCors("FrontendPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapAuthEndpoints();
 app.MapMonitorEndpoints();
@@ -127,6 +241,11 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
 
 app.Run();
 
+static string ResolveClientIpPartitionKey(HttpContext httpContext)
+{
+    return httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+}
+
 static string[] ResolveAllowedOrigins(IConfiguration configuration)
 {
     var envOrigins = configuration["CORS_ALLOWED_ORIGINS"];
@@ -140,6 +259,18 @@ static string[] ResolveAllowedOrigins(IConfiguration configuration)
     return sectionOrigins is { Length: > 0 }
         ? sectionOrigins
         : ["http://localhost:5173"];
+}
+
+static void ValidateCorsOrigins(string[] allowedOrigins)
+{
+    foreach (var origin in allowedOrigins)
+    {
+        if (string.Equals(origin.Trim(), "*", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "Wildcard CORS origin '*' cannot be combined with AllowCredentials(). Configure explicit allowed origins via Cors:AllowedOrigins or CORS_ALLOWED_ORIGINS.");
+        }
+    }
 }
 
 static Task WriteHealthJsonResponse(HttpContext context, HealthReport report)

@@ -1,3 +1,4 @@
+using OpenPulse.Api.Configuration;
 using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Application.Features.Dashboard;
 using OpenPulse.Application.Features.Dashboard.DTOs;
@@ -18,6 +19,7 @@ public static class DashboardEndpoints
             return Results.Ok(summary);
         })
         .RequireAuthorization()
+        .RequireRateLimiting(RateLimitingOptions.ApiGeneralPolicy)
         .WithTags("Dashboard")
         .WithName("GetDashboardSummary")
         .WithSummary("Get aggregated monitor counts, 24h uptime/latency metrics, recent checks, and recent incidents for the authenticated user")

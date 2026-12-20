@@ -4,7 +4,7 @@
 >
 > Built from scratch with **.NET 10 LTS**, **PostgreSQL**, and **React + TypeScript** — engineered with security-first defaults, clean modular architecture, and zero vendor lock-in.
 
-[![Stage](https://img.shields.io/badge/Stage-7%20%7C%20Frontend%20Application%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![Stage](https://img.shields.io/badge/Stage-8%20%7C%20Security%20Hardening%20%26%20Testing%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
 [![Target Release](https://img.shields.io/badge/Target%20Release-v2.0.0-informational)](./docs/00-prd-and-mvp-scope.md)
 [![Stack](https://img.shields.io/badge/.NET%2010%20LTS%20%7C%20PostgreSQL%20%7C%20React%20%2B%20TS-512BD4)](./docs/01-system-architecture.md)
 
@@ -27,9 +27,9 @@ OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every
 
 | Field | Value |
 | :--- | :--- |
-| **Current Stage** | **Stage 7: Frontend Application (Completed)** |
+| **Current Stage** | **Stage 8: Security Hardening & Testing (Completed)** |
 | **Target First Stable Release** | `v2.0.0` |
-| **Completed Foundation** | Full-stack OpenPulse V2 MVP: `.NET 10` API & Background Worker, EF Core PostgreSQL schema & migrations, JWT Bearer + HttpOnly refresh cookie auth, Monitor CRUD + Check History, SSRF `ConnectCallback` protection, 3-failure Incident engine + `INotificationDispatcher`, Dashboard Summary API, and full React + TypeScript + Tailwind CSS SPA with Recharts latency charts, Dark/Light mode, and Vitest test suite |
+| **Completed Foundation** | Hardened full-stack OpenPulse V2 MVP: `.NET 10` API & Background Worker with IPv4-mapped/NAT64/6to4 SSRF `ConnectCallback` + port guard, options-driven ASP.NET Core Rate Limiting (`429 ProblemDetails` + `Retry-After`), defensive HTTP Security Headers middleware, fail-fast JWT & CORS startup validation, React + TypeScript + Tailwind SPA, and **270 automated tests** (212 .NET Unit + 49 Testcontainers Integration/Security/Performance + 9 Frontend Vitest) |
 | **License** | MIT (see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
 
 ---
@@ -154,6 +154,7 @@ Configure via `.env` or environment variables:
 | [04 — Security & Threat Model](./docs/04-security-threat-model.md) | Authentication vs. authorization, IDOR prevention, Defense-in-Depth SSRF mitigation (`SocketsHttpHandler.ConnectCallback`, DNS rebinding & redirect protection), rate limiting, CORS, secrets, and safe logging. |
 | [05 — Testing Strategy](./docs/05-testing-strategy.md) | Testing pyramid across Unit, Integration (Testcontainers), Worker, and Security tests, plus an end-to-end `FR-01`–`FR-12` traceability matrix. |
 | [06 — NFR, DevOps & Open Source](./docs/06-nfr-devops-and-opensource.md) | Measurable NFRs, Docker Compose topology, GitHub Actions CI design, open-source governance, and the complete Stage 0–10 delivery roadmap. |
+| [07 — Stage 8 Security & Test Report](./docs/07-stage8-security-and-test-report.md) | AppSec audit results, `FR-01`–`FR-12` traceability matrix, security test coverage, and real locally measured concurrency & query latency benchmarks. |
 
 ### Architecture Decision Records (ADRs)
 
@@ -179,8 +180,8 @@ Configure via `.env` or environment variables:
 | **Stage 4** | Auth (`/api/auth/*`), Monitor CRUD + Pause/Resume, FluentValidation, SSRF Guard & ProblemDetails | Completed |
 | **Stage 5** | Background Monitoring Engine, Socket-Level SSRF `ConnectCallback`, Scheduler & Check History API | Completed |
 | **Stage 6** | Incident Lifecycle Engine, Notification Foundation, Incidents & Dashboard Summary APIs | Completed |
-| **Stage 7** | React + TypeScript + Tailwind Frontend Application (Auth, Dashboard, Monitors, Charts, Dark Mode & Vitest) | **Completed (Current)** |
-| **Stage 8** | Comprehensive Testing Suite (Unit, Integration, Worker, Security) | Planned |
+| **Stage 7** | React + TypeScript + Tailwind Frontend Application (Auth, Dashboard, Monitors, Charts, Dark Mode & Vitest) | Completed |
+| **Stage 8** | Security Hardening (SSRF, Rate Limiting, Security Headers, Fail-Fast Auth), Security & Performance Test Suites | **Completed (Current)** |
 | **Stage 9** | Observability, Hardening, CI/CD & Documentation Polish | Planned |
 | **Stage 10** | Open-Source Governance & `v2.0.0` Release | Planned |
 

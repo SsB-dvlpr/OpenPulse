@@ -1,3 +1,4 @@
+using OpenPulse.Api.Configuration;
 using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Application.Features.Auth;
 using OpenPulse.Application.Features.Auth.DTOs;
@@ -25,11 +26,13 @@ public static class AuthEndpoints
             return Results.Created("/api/auth/me", session.Response);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitingOptions.AuthStrictPolicy)
         .WithName("RegisterUser")
         .WithSummary("Register a new user account")
         .Produces<AuthResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status400BadRequest)
-        .ProducesProblem(StatusCodes.Status409Conflict);
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/login", async (
             LoginRequest request,
@@ -43,11 +46,13 @@ public static class AuthEndpoints
             return Results.Ok(session.Response);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitingOptions.AuthStrictPolicy)
         .WithName("LoginUser")
         .WithSummary("Authenticate and issue a JWT access token + HttpOnly refresh cookie")
         .Produces<AuthResponse>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
-        .ProducesProblem(StatusCodes.Status401Unauthorized);
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/refresh", async (
             IAuthService authService,
@@ -61,10 +66,12 @@ public static class AuthEndpoints
             return Results.Ok(session.Response);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitingOptions.AuthStrictPolicy)
         .WithName("RefreshSession")
         .WithSummary("Rotate HttpOnly refresh token cookie and issue a fresh JWT access token")
         .Produces<AuthResponse>(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status401Unauthorized);
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/logout", async (
             ICurrentUserService currentUserService,
@@ -79,6 +86,7 @@ public static class AuthEndpoints
             return Results.NoContent();
         })
         .RequireAuthorization()
+        .RequireRateLimiting(RateLimitingOptions.ApiGeneralPolicy)
         .WithName("LogoutUser")
         .WithSummary("Revoke the active refresh token and clear the session cookie")
         .Produces(StatusCodes.Status204NoContent)
@@ -94,6 +102,7 @@ public static class AuthEndpoints
             return Results.Ok(profile);
         })
         .RequireAuthorization()
+        .RequireRateLimiting(RateLimitingOptions.ApiGeneralPolicy)
         .WithName("GetCurrentUser")
         .WithSummary("Get the currently authenticated user's profile")
         .Produces<UserProfileResponse>(StatusCodes.Status200OK)

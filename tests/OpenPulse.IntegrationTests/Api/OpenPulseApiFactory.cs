@@ -35,7 +35,12 @@ public sealed class OpenPulseApiFactory : WebApplicationFactory<Program>, IAsync
                 ["Jwt:Issuer"] = "OpenPulse.Api.Tests",
                 ["Jwt:Audience"] = "OpenPulse.Client.Tests",
                 ["Jwt:AccessTokenExpirationMinutes"] = "15",
-                ["Jwt:RefreshTokenExpirationDays"] = "7"
+                ["Jwt:RefreshTokenExpirationDays"] = "7",
+                ["RateLimiting:Enabled"] = "true",
+                ["RateLimiting:AuthPermitLimit"] = "1000",
+                ["RateLimiting:AuthWindowSeconds"] = "60",
+                ["RateLimiting:ApiPermitLimit"] = "5000",
+                ["RateLimiting:ApiWindowSeconds"] = "60"
             });
         });
     }

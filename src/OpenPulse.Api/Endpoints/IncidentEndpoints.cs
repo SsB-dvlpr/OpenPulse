@@ -1,3 +1,4 @@
+using OpenPulse.Api.Configuration;
 using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Application.Common.Models;
 using OpenPulse.Application.Features.Incidents;
@@ -28,6 +29,7 @@ public static class IncidentEndpoints
             return Results.Ok(result);
         })
         .RequireAuthorization()
+        .RequireRateLimiting(RateLimitingOptions.ApiGeneralPolicy)
         .WithTags("Incidents")
         .WithName("ListIncidents")
         .WithSummary("List paginated incidents across all monitors owned by the authenticated user")
@@ -55,6 +57,7 @@ public static class IncidentEndpoints
             return Results.Ok(result);
         })
         .RequireAuthorization()
+        .RequireRateLimiting(RateLimitingOptions.ApiGeneralPolicy)
         .WithTags("Incidents")
         .WithName("GetMonitorIncidents")
         .WithSummary("List paginated incident history for a specific monitor owned by the authenticated user")

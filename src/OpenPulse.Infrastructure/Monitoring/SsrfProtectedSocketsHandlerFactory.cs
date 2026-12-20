@@ -39,6 +39,12 @@ public static class SsrfProtectedSocketsHandlerFactory
         var host = context.DnsEndPoint.Host;
         var port = context.DnsEndPoint.Port;
 
+        if (!allowPrivateNetworkTargets && SsrfUrlPreValidator.IsBlockedPort(port))
+        {
+            throw new SsrfViolationException(
+                $"Connection to '{host}:{port}' was blocked by SSRF security policy (disallowed target port).");
+        }
+
         var resolvedAddresses = await ResolveAndValidateAddressesAsync(
             host,
             dnsResolver,
@@ -82,9 +88,10 @@ public static class SsrfProtectedSocketsHandlerFactory
         bool allowPrivateNetworkTargets,
         CancellationToken cancellationToken)
     {
-        var addresses = IPAddress.TryParse(host, out var literalAddress)
+        var normalizedHost = SsrfUrlPreValidator.NormalizeHost(host);
+        var addresses = IPAddress.TryParse(normalizedHost, out var literalAddress)
             ? [literalAddress]
-            : await dnsResolver.ResolveAsync(host, cancellationToken);
+            : await dnsResolver.ResolveAsync(normalizedHost, cancellationToken);
 
         if (addresses.Length == 0)
         {
