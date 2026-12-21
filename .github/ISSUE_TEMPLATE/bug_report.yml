@@ -1,0 +1,74 @@
+name: Bug Report
+description: Report a reproducible bug in OpenPulse V2 (do NOT report security vulnerabilities here).
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug!
+        **Security Reminder:** Never paste passwords, JWT tokens, `.env` files, or database credentials here. For security vulnerabilities, use our [Private Security Advisory](https://github.com/SsB-dvlpr/OpenPulse/security/advisories/new) instead.
+
+  - type: dropdown
+    id: deployment_mode
+    attributes:
+      label: Deployment Mode
+      description: How are you running OpenPulse V2?
+      options:
+        - Docker Compose (Self-Hosted 4-Container Stack)
+        - Local Development (dotnet run + npm run dev)
+        - Custom Reverse Proxy / Container Orchestrator
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: OpenPulse Version / Commit Hash
+      placeholder: "e.g., v2.0.0 or 7cd3f1d"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment Details
+      description: OS, Docker version, .NET SDK / Node.js version, browser (if UI bug)
+      placeholder: "e.g., Ubuntu 24.04, Docker 29.10, Chrome 134"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Provide clear step-by-step instructions to reproduce the issue.
+      placeholder: |
+        1. Start OpenPulse with `docker compose up -d`
+        2. Navigate to `/monitors/new`
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      placeholder: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      placeholder: What actually happened? Include HTTP status code or ProblemDetails title/traceId if relevant.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Logs / Screenshots (Optional)
+      description: Paste relevant sanitized container or browser console logs (remove all tokens, cookies, and passwords).
+      render: text

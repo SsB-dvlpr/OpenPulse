@@ -1,0 +1,47 @@
+name: Feature Request
+description: Propose a new feature or enhancement for OpenPulse V2.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for sharing an idea for OpenPulse V2! Please review `docs/00-prd-and-mvp-scope.md` and `CHANGELOG.md` to see if the capability is already on the `v2.1+` roadmap.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What problem or use case does this feature solve?
+      placeholder: "As a self-hosted operator, I want..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the API, worker, UI, or configuration behavior you envision.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component Area
+      options:
+        - Backend API (OpenPulse.Api / Application)
+        - Monitoring Worker (OpenPulse.Worker)
+        - Notification Channels (v2.1+)
+        - Frontend UI (React / TypeScript)
+        - Security / SSRF / Auth
+        - DevOps / Docker / CI
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered & Tradeoffs (Optional)
+      description: Any alternative approaches, security considerations, or self-hosting impact?

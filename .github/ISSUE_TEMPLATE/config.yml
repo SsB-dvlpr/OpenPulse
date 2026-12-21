@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/SsB-dvlpr/OpenPulse/security/advisories/new
+    about: Please report security issues (SSRF, Auth, IDOR, Rate Limiting) privately — never in a public issue.
+  - name: Read the Documentation & Self-Hosted Deployment Guide
+    url: https://github.com/SsB-dvlpr/OpenPulse/tree/main/docs
+    about: Check the architecture docs, API specification, and Docker Compose deployment guide.
