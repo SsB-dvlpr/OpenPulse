@@ -1,0 +1,94 @@
+name: OpenPulse V2 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-ci:
+    name: Backend Build, Unit & Integration Tests (.NET 10)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+          cache: true
+
+      - name: Restore NuGet dependencies
+        run: dotnet restore OpenPulse.sln
+
+      - name: Build solution (Release)
+        run: dotnet build OpenPulse.sln --configuration Release --no-restore
+
+      - name: Run Unit Tests
+        run: dotnet test tests/OpenPulse.UnitTests/OpenPulse.UnitTests.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Run Integration, Worker, Security & Performance Tests (Testcontainers PostgreSQL)
+        run: dotnet test tests/OpenPulse.IntegrationTests/OpenPulse.IntegrationTests.csproj --configuration Release --no-build --verbosity normal
+
+  frontend-ci:
+    name: Frontend Type-Check, Lint, Vitest & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Type-check TypeScript
+        run: npm run type-check
+
+      - name: Lint frontend source
+        run: npm run lint
+
+      - name: Run Vitest unit & component tests
+        run: npm test
+
+      - name: Build production SPA bundle
+        run: npm run build
+
+  docker-build-verify:
+    name: Docker Production Image Build Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate Docker Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci_compose_validation_only_password
+          Jwt__SigningKey: ci_compose_validation_only_signing_key_at_least_32_bytes
+        run: docker compose config --quiet
+
+      - name: Build production containers (api, worker, frontend)
+        env:
+          POSTGRES_PASSWORD: ci_compose_validation_only_password
+          Jwt__SigningKey: ci_compose_validation_only_signing_key_at_least_32_bytes
+        run: docker compose build api worker frontend

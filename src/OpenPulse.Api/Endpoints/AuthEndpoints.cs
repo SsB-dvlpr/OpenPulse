@@ -18,11 +18,11 @@ public static class AuthEndpoints
             RegisterRequest request,
             IAuthService authService,
             HttpContext httpContext,
-            IHostEnvironment environment,
+            IConfiguration configuration,
             CancellationToken cancellationToken) =>
         {
             var session = await authService.RegisterAsync(request, cancellationToken);
-            SetRefreshTokenCookie(httpContext, environment, session.RefreshToken, session.RefreshTokenExpiresAt);
+            SetRefreshTokenCookie(httpContext, configuration, session.RefreshToken, session.RefreshTokenExpiresAt);
             return Results.Created("/api/auth/me", session.Response);
         })
         .AllowAnonymous()
@@ -38,11 +38,11 @@ public static class AuthEndpoints
             LoginRequest request,
             IAuthService authService,
             HttpContext httpContext,
-            IHostEnvironment environment,
+            IConfiguration configuration,
             CancellationToken cancellationToken) =>
         {
             var session = await authService.LoginAsync(request, cancellationToken);
-            SetRefreshTokenCookie(httpContext, environment, session.RefreshToken, session.RefreshTokenExpiresAt);
+            SetRefreshTokenCookie(httpContext, configuration, session.RefreshToken, session.RefreshTokenExpiresAt);
             return Results.Ok(session.Response);
         })
         .AllowAnonymous()
@@ -57,12 +57,12 @@ public static class AuthEndpoints
         group.MapPost("/refresh", async (
             IAuthService authService,
             HttpContext httpContext,
-            IHostEnvironment environment,
+            IConfiguration configuration,
             CancellationToken cancellationToken) =>
         {
             var rawRefreshToken = httpContext.Request.Cookies[RefreshTokenCookieName];
             var session = await authService.RefreshAsync(rawRefreshToken, cancellationToken);
-            SetRefreshTokenCookie(httpContext, environment, session.RefreshToken, session.RefreshTokenExpiresAt);
+            SetRefreshTokenCookie(httpContext, configuration, session.RefreshToken, session.RefreshTokenExpiresAt);
             return Results.Ok(session.Response);
         })
         .AllowAnonymous()
@@ -77,12 +77,12 @@ public static class AuthEndpoints
             ICurrentUserService currentUserService,
             IAuthService authService,
             HttpContext httpContext,
-            IHostEnvironment environment,
+            IConfiguration configuration,
             CancellationToken cancellationToken) =>
         {
             var userId = currentUserService.GetRequiredUserId();
             await authService.LogoutAsync(userId, cancellationToken);
-            ClearRefreshTokenCookie(httpContext, environment);
+            ClearRefreshTokenCookie(httpContext, configuration);
             return Results.NoContent();
         })
         .RequireAuthorization()
@@ -113,17 +113,18 @@ public static class AuthEndpoints
 
     private static void SetRefreshTokenCookie(
         HttpContext httpContext,
-        IHostEnvironment environment,
+        IConfiguration configuration,
         string refreshToken,
         DateTimeOffset expiresAt)
     {
+        var requireHttpsCookie = configuration.GetValue<bool>("Auth:RequireHttpsCookie");
         httpContext.Response.Cookies.Append(
             RefreshTokenCookieName,
             refreshToken,
             new CookieOptions
             {
                 HttpOnly = true,
-                Secure = !environment.IsDevelopment() || httpContext.Request.IsHttps,
+                Secure = httpContext.Request.IsHttps || requireHttpsCookie,
                 SameSite = SameSiteMode.Strict,
                 Path = "/api/auth",
                 Expires = expiresAt
@@ -132,14 +133,15 @@ public static class AuthEndpoints
 
     private static void ClearRefreshTokenCookie(
         HttpContext httpContext,
-        IHostEnvironment environment)
+        IConfiguration configuration)
     {
+        var requireHttpsCookie = configuration.GetValue<bool>("Auth:RequireHttpsCookie");
         httpContext.Response.Cookies.Delete(
             RefreshTokenCookieName,
             new CookieOptions
             {
                 HttpOnly = true,
-                Secure = !environment.IsDevelopment() || httpContext.Request.IsHttps,
+                Secure = httpContext.Request.IsHttps || requireHttpsCookie,
                 SameSite = SameSiteMode.Strict,
                 Path = "/api/auth"
             });

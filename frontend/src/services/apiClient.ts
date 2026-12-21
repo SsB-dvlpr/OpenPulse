@@ -8,10 +8,17 @@ let onUnauthorizedHandler: (() => void) | null = null;
 let refreshInFlight: Promise<string | null> | null = null;
 
 export function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL?.trim();
-  return configured && configured.length > 0
-    ? configured.replace(/\/+$/, '')
-    : DEFAULT_API_BASE_URL;
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  if (configured !== undefined) {
+    const trimmed = configured.trim();
+    if (trimmed === '' || trimmed === '/') {
+      return '';
+    }
+    return trimmed.replace(/\/+$/, '');
+  }
+
+  // In production container builds served behind Nginx reverse proxy, use same-origin relative URLs (/api/...).
+  return import.meta.env.PROD ? '' : DEFAULT_API_BASE_URL;
 }
 
 export function setAccessToken(token: string | null): void {

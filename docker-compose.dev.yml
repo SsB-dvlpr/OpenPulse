@@ -1,0 +1,8 @@
+# Local development override: publishes PostgreSQL on host port (default 5433)
+# so `dotnet run` (API/Worker), `dotnet ef`, and `npm run dev` work seamlessly on the host.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+
+services:
+  postgres:
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"

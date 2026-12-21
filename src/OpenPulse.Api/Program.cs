@@ -6,7 +6,9 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -20,22 +22,49 @@ using OpenPulse.Application.Common.Interfaces;
 using OpenPulse.Infrastructure;
 using OpenPulse.Infrastructure.Authentication;
 using OpenPulse.Infrastructure.Configuration;
+using OpenPulse.Infrastructure.Persistence;
 
 DotEnvLoader.LoadIfPresent();
 
 var builder = WebApplication.CreateBuilder(args);
 
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(options =>
+    {
+        options.IncludeScopes = false;
+        options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+        options.UseUtcTimestamp = true;
+    });
+}
+
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Fail-fast at API startup if JWT signing key is missing or weaker than 256 bits (32 bytes).
+// Fail-fast at API startup if JWT signing key is missing, shorter than 256 bits, or left as an insecure placeholder in Production.
 builder.Services
     .AddOptions<JwtOptions>()
     .Validate(
         jwt => !string.IsNullOrWhiteSpace(jwt.SigningKey) &&
                Encoding.UTF8.GetBytes(jwt.SigningKey).Length >= JwtOptions.MinimumSigningKeyBytes,
         $"Jwt:SigningKey (or JWT_SIGNING_KEY) must be configured and at least {JwtOptions.MinimumSigningKeyBytes} bytes long. Copy .env.example to .env and set a strong signing key.")
+    .Validate(
+        jwt => !builder.Environment.IsProduction() || !IsPlaceholderSecret(jwt.SigningKey),
+        "Jwt:SigningKey cannot use an insecure example placeholder value in Production. Generate a unique random key.")
     .ValidateOnStart();
+
+// Fail-fast in Production if database connection string is missing or still uses the example placeholder password.
+if (builder.Environment.IsProduction())
+{
+    builder.Services
+        .AddOptions<DatabaseOptions>()
+        .Validate(
+            db => !string.IsNullOrWhiteSpace(db.ConnectionString) &&
+                  !IsPlaceholderSecret(db.ConnectionString),
+            "Database connection string must be configured with a non-placeholder password in Production.")
+        .ValidateOnStart();
+}
 
 builder.Services
     .AddOptions<RateLimitingOptions>()
@@ -43,6 +72,14 @@ builder.Services
     {
         config.GetSection(RateLimitingOptions.SectionName).Bind(options);
     });
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Allow reverse proxies on the internal Docker bridge network (e.g., openpulse-frontend Nginx, Caddy, Traefik).
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -191,6 +228,13 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Optional self-hosted startup migration leader (disabled by default in dev/tests; enabled via env in Docker Compose).
+if (ShouldApplyMigrationsOnStartup(app.Configuration))
+{
+    await ApplyMigrationsWithRetryAsync(app.Services);
+}
+
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
@@ -214,8 +258,7 @@ app.MapMonitorEndpoints();
 app.MapIncidentEndpoints();
 app.MapDashboardEndpoints();
 
-// Full health endpoint: verifies both API liveness and live PostgreSQL connectivity.
-app.MapHealthChecks("/health", new HealthCheckOptions
+var fullHealthOptions = new HealthCheckOptions
 {
     ResponseWriter = WriteHealthJsonResponse,
     ResultStatusCodes =
@@ -224,7 +267,11 @@ app.MapHealthChecks("/health", new HealthCheckOptions
         [HealthStatus.Degraded] = StatusCodes.Status200OK,
         [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable
     }
-});
+};
+
+// Full readiness/health endpoints: verify both API liveness and live PostgreSQL connectivity.
+app.MapHealthChecks("/health", fullHealthOptions);
+app.MapHealthChecks("/health/ready", fullHealthOptions);
 
 // Liveness-only probe: confirms the API host process is responsive without checking external dependencies.
 app.MapHealthChecks("/health/live", new HealthCheckOptions
@@ -240,6 +287,43 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
 });
 
 app.Run();
+
+static async Task ApplyMigrationsWithRetryAsync(IServiceProvider services)
+{
+    const int maxAttempts = 5;
+    var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("OpenPulse.Startup");
+
+    for (var attempt = 1; attempt <= maxAttempts; attempt++)
+    {
+        try
+        {
+            using var scope = services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<OpenPulseDbContext>();
+            logger.LogInformation("Applying pending Entity Framework Core migrations on startup (attempt {Attempt}/{MaxAttempts})...", attempt, maxAttempts);
+            await dbContext.Database.MigrateAsync();
+            logger.LogInformation("Database migrations are up to date.");
+            return;
+        }
+        catch (Exception ex) when (attempt < maxAttempts)
+        {
+            logger.LogWarning(ex, "Database not ready for startup migration on attempt {Attempt}/{MaxAttempts}; retrying in 2s...", attempt, maxAttempts);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+    }
+}
+
+static bool ShouldApplyMigrationsOnStartup(IConfiguration configuration)
+{
+    var explicitFlag = configuration["DATABASE_APPLY_MIGRATIONS_ON_STARTUP"]
+        ?? configuration["Database:ApplyMigrationsOnStartup"];
+    return bool.TryParse(explicitFlag, out var enabled) && enabled;
+}
+
+static bool IsPlaceholderSecret(string value)
+{
+    return value.Contains("replace_with_", StringComparison.OrdinalIgnoreCase) ||
+           value.Contains("change_me", StringComparison.OrdinalIgnoreCase);
+}
 
 static string ResolveClientIpPartitionKey(HttpContext httpContext)
 {

@@ -1,0 +1,31 @@
+# Version control & IDE metadata
+.git
+.gitignore
+.github
+.vs
+.vscode
+*.user
+*.suo
+
+# Secrets & local environment files (NEVER copy into Docker images)
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+
+# .NET build & test artifacts
+**/bin
+**/obj
+**/TestResults
+tests
+
+# Frontend dependencies & local build output
+frontend/node_modules
+frontend/dist
+frontend/coverage
+
+# Documentation & compose files
+docs
+README.md
+docker-compose*.yml

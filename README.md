@@ -4,7 +4,8 @@
 >
 > Built from scratch with **.NET 10 LTS**, **PostgreSQL**, and **React + TypeScript** — engineered with security-first defaults, clean modular architecture, and zero vendor lock-in.
 
-[![Stage](https://img.shields.io/badge/Stage-8%20%7C%20Security%20Hardening%20%26%20Testing%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![Stage](https://img.shields.io/badge/Stage-9%20%7C%20Deployment%20%26%20CI%2FCD%20(Completed)-brightgreen)](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap)
+[![CI](https://github.com/SsB-dvlpr/OpenPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/SsB-dvlpr/OpenPulse/actions/workflows/ci.yml)
 [![Target Release](https://img.shields.io/badge/Target%20Release-v2.0.0-informational)](./docs/00-prd-and-mvp-scope.md)
 [![Stack](https://img.shields.io/badge/.NET%2010%20LTS%20%7C%20PostgreSQL%20%7C%20React%20%2B%20TS-512BD4)](./docs/01-system-architecture.md)
 
@@ -27,10 +28,28 @@ OpenPulse V2 starts directly at **`v2.0.0`** as a greenfield architecture. Every
 
 | Field | Value |
 | :--- | :--- |
-| **Current Stage** | **Stage 8: Security Hardening & Testing (Completed)** |
+| **Current Stage** | **Stage 9: Deployment & CI/CD (Completed)** |
 | **Target First Stable Release** | `v2.0.0` |
-| **Completed Foundation** | Hardened full-stack OpenPulse V2 MVP: `.NET 10` API & Background Worker with IPv4-mapped/NAT64/6to4 SSRF `ConnectCallback` + port guard, options-driven ASP.NET Core Rate Limiting (`429 ProblemDetails` + `Retry-After`), defensive HTTP Security Headers middleware, fail-fast JWT & CORS startup validation, React + TypeScript + Tailwind SPA, and **270 automated tests** (212 .NET Unit + 49 Testcontainers Integration/Security/Performance + 9 Frontend Vitest) |
+| **Completed Foundation** | Production-ready self-hosted OpenPulse V2 stack: non-root multi-stage Dockerfiles (`API`, `Worker`, `Frontend + Nginx`), single-command 4-container Docker Compose deployment with automatic startup migrations & structured JSON logging, GitHub Actions CI (`backend-ci`, `frontend-ci`, `docker-build-verify`), SSRF defense-in-depth, Rate Limiting, Security Headers, and **270 automated tests** (212 .NET Unit + 49 Testcontainers Integration/Security/Performance + 9 Frontend Vitest) |
 | **License** | MIT (see [Open Source Strategy](./docs/06-nfr-devops-and-opensource.md#4-open-source-strategy)) |
+
+---
+
+## Self-Hosted Quick Start (Docker Compose)
+
+Deploy the complete 4-container stack (**PostgreSQL 17**, **OpenPulse API**, **OpenPulse Worker**, and **React + Nginx Frontend**) without installing `.NET` or `Node.js` on your server:
+
+```bash
+git clone https://github.com/SsB-dvlpr/OpenPulse.git
+cd OpenPulse
+cp .env.example .env
+# Edit .env and set strong random values for POSTGRES_PASSWORD and Jwt__SigningKey (>= 32 bytes)
+docker compose up -d --build
+docker compose ps
+```
+
+Open **`http://localhost:8080`** (Nginx serves the SPA and reverse-proxies `/api/*` and `/health` to the internal API container).  
+For secret generation commands, HTTPS/TLS reverse proxy setup (Caddy/Traefik/Nginx), backups, and upgrades, see [08 — Self-Hosted Deployment Guide](./docs/08-self-hosted-deployment.md).
 
 ---
 
@@ -47,9 +66,9 @@ cp .env.example .env
 ```
 *(On Windows PowerShell: `Copy-Item .env.example .env` — adjust local values if needed; `.env` is ignored by Git.)*
 
-### 2. Start PostgreSQL via Docker Compose
+### 2. Start PostgreSQL via Docker Compose (Local Dev Override)
 ```bash
-docker compose up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
 docker compose ps
 ```
 
@@ -155,6 +174,7 @@ Configure via `.env` or environment variables:
 | [05 — Testing Strategy](./docs/05-testing-strategy.md) | Testing pyramid across Unit, Integration (Testcontainers), Worker, and Security tests, plus an end-to-end `FR-01`–`FR-12` traceability matrix. |
 | [06 — NFR, DevOps & Open Source](./docs/06-nfr-devops-and-opensource.md) | Measurable NFRs, Docker Compose topology, GitHub Actions CI design, open-source governance, and the complete Stage 0–10 delivery roadmap. |
 | [07 — Stage 8 Security & Test Report](./docs/07-stage8-security-and-test-report.md) | AppSec audit results, `FR-01`–`FR-12` traceability matrix, security test coverage, and real locally measured concurrency & query latency benchmarks. |
+| [08 — Self-Hosted Deployment Guide](./docs/08-self-hosted-deployment.md) | Production 4-container Docker Compose setup, secret generation, Nginx reverse proxy, HTTPS termination, structured logs, backups, and upgrades. |
 
 ### Architecture Decision Records (ADRs)
 
@@ -181,8 +201,8 @@ Configure via `.env` or environment variables:
 | **Stage 5** | Background Monitoring Engine, Socket-Level SSRF `ConnectCallback`, Scheduler & Check History API | Completed |
 | **Stage 6** | Incident Lifecycle Engine, Notification Foundation, Incidents & Dashboard Summary APIs | Completed |
 | **Stage 7** | React + TypeScript + Tailwind Frontend Application (Auth, Dashboard, Monitors, Charts, Dark Mode & Vitest) | Completed |
-| **Stage 8** | Security Hardening (SSRF, Rate Limiting, Security Headers, Fail-Fast Auth), Security & Performance Test Suites | **Completed (Current)** |
-| **Stage 9** | Observability, Hardening, CI/CD & Documentation Polish | Planned |
+| **Stage 8** | Security Hardening (SSRF, Rate Limiting, Security Headers, Fail-Fast Auth), Security & Performance Test Suites | Completed |
+| **Stage 9** | Production Multi-Stage Dockerfiles, Self-Hosted Compose Stack, Structured JSON Logging & GitHub Actions CI | **Completed (Current)** |
 | **Stage 10** | Open-Source Governance & `v2.0.0` Release | Planned |
 
 For detailed Definition of Done (DoD) criteria for every stage, see [06 — NFR, DevOps & Open Source](./docs/06-nfr-devops-and-opensource.md#5-stage-010-delivery-roadmap).
