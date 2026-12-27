@@ -16,7 +16,7 @@ public sealed record IncidentNotificationPayload(
 
 /// <summary>
 /// Extensibility boundary for incident notifications (Open/Closed Principle).
-/// v2.0.0 uses a fault-isolated structured logging dispatcher; v2.1+ plugs in Email/Discord/Telegram/Webhook providers via DI.
+/// Implementations can route committed events to owner-scoped providers with fault isolation.
 /// </summary>
 public interface INotificationDispatcher
 {

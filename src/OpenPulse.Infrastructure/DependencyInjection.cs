@@ -86,7 +86,23 @@ public static class DependencyInjection
 
         services.AddScoped<IMonitorCheckExecutor, HttpMonitorCheckExecutor>();
         services.AddScoped<IMonitorLeaseStore, PostgreSqlMonitorLeaseStore>();
-        services.AddSingleton<INotificationDispatcher, LoggingNotificationDispatcher>();
+        services.AddHttpClient(WebhookNotificationSender.HttpClientName, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(5);
+            })
+            // Avoid logging destination paths, which may contain a receiver token.
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
+            {
+                var handler = SsrfProtectedSocketsHandlerFactory.Create(
+                    serviceProvider.GetRequiredService<IDnsResolver>(),
+                    new MonitoringClientOptions { AllowPrivateNetworkTargets = false });
+                // Proxies must not bypass DNS/IP validation at the destination.
+                handler.UseProxy = false;
+                return handler;
+            });
+        services.AddScoped<INotificationChannelSender, WebhookNotificationSender>();
+        services.AddScoped<INotificationDispatcher, ChannelNotificationDispatcher>();
 
         services.AddHealthChecks()
             .AddCheck("api", () => HealthCheckResult.Healthy("API process is running."), tags: ["live"])
