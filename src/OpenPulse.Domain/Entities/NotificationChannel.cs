@@ -4,8 +4,8 @@ using OpenPulse.Domain.Enums;
 namespace OpenPulse.Domain.Entities;
 
 /// <summary>
-/// Foundation entity for future notification channels (Email, Webhook, Discord, Telegram).
-/// No outbound delivery occurs in v2.0.0.
+/// User-owned notification channel. Provider-specific delivery is implemented in Infrastructure.
+/// A channel is disabled until enabled explicitly.
 /// </summary>
 public sealed class NotificationChannel
 {

@@ -171,6 +171,8 @@ npm run dev                                 # http://localhost:5173
 
 See [CHANGELOG.md](./CHANGELOG.md) for the full release history.
 
+Development notes: [v2.1 signed webhook notification increment](./docs/10-v2.1-webhook-notifications.md). This is not a released version.
+
 ---
 
 ## Contributing, Security & License
