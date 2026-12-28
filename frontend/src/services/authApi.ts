@@ -4,7 +4,7 @@ import type {
   RegisterRequest,
   UserProfileResponse,
 } from '../types/api';
-import { apiRequest } from './apiClient';
+import { apiRequest, refreshSession } from './apiClient';
 
 export const authApi = {
   register(payload: RegisterRequest) {
@@ -23,17 +23,11 @@ export const authApi = {
     });
   },
 
-  refresh() {
-    return apiRequest<AuthResponse>('/api/auth/refresh', {
-      method: 'POST',
-      skipAuth: true,
-    });
-  },
+  refresh: refreshSession,
 
   logout() {
     return apiRequest<void>('/api/auth/logout', {
       method: 'POST',
-      skipAuthRetry: true,
     });
   },
 

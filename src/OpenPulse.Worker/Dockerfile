@@ -26,6 +26,7 @@ RUN dotnet publish src/OpenPulse.Worker/OpenPulse.Worker.csproj \
     /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/runtime:10.0-alpine AS runtime
+RUN apk add --no-cache krb5-libs
 WORKDIR /app
 
 COPY --from=build /app/publish ./

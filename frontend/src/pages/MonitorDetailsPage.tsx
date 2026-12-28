@@ -12,11 +12,10 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { LatencyChart } from '../components/LatencyChart';
 import { MethodBadge } from '../components/MethodBadge';
 import { Pagination } from '../components/Pagination';
 import { SkeletonBox } from '../components/Skeleton';
@@ -32,6 +31,9 @@ import {
   formatUptime,
 } from '../utils/formatters';
 
+const LatencyChart = lazy(() =>
+  import('../components/LatencyChart').then(({ LatencyChart }) => ({ default: LatencyChart })),
+);
 const CHECKS_PAGE_SIZE = 15;
 const INCIDENTS_PAGE_SIZE = 10;
 
@@ -285,7 +287,9 @@ export function MonitorDetailsPage() {
             ) : chartChecksQuery.error ? (
               <ErrorBanner error={chartChecksQuery.error} />
             ) : (
-              <LatencyChart checks={chartChecksQuery.data?.items ?? []} />
+              <Suspense fallback={<SkeletonBox className="h-64 w-full" />}>
+                <LatencyChart checks={chartChecksQuery.data?.items ?? []} />
+              </Suspense>
             )}
           </section>
 

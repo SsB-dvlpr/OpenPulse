@@ -137,7 +137,7 @@ export function SettingsPage() {
               </span>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              OpenPulse <code className="font-mono text-xs">v2.0.0</code> ships with the
+              OpenPulse <code className="font-mono text-xs">v2.0.1</code> ships with the
               <code className="mx-1 font-mono text-xs">notification_channels</code> database schema
               and the <code className="font-mono text-xs">INotificationDispatcher</code> extensibility
               boundary (currently logging structured incident lifecycle events).

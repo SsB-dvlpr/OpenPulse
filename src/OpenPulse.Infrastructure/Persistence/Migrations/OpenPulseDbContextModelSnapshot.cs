@@ -140,6 +140,7 @@ namespace OpenPulse.Infrastructure.Persistence.Migrations
                         .HasColumnName("last_checked_at");
 
                     b.Property<DateTimeOffset?>("LockedUntil")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamptz")
                         .HasColumnName("locked_until");
 
@@ -367,6 +368,7 @@ namespace OpenPulse.Infrastructure.Persistence.Migrations
                         .HasColumnName("refresh_token_expires_at");
 
                     b.Property<string>("RefreshTokenHash")
+                        .IsConcurrencyToken()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)")
                         .HasColumnName("refresh_token_hash");

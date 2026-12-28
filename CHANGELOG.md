@@ -15,6 +15,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.1] - Pending release
+
+### Fixed
+- The browser now shares in-flight refresh requests, retries sign-out after token expiry and shows failures that need a retry. A refresh cookie can rotate only once across concurrent requests.
+- The worker claims monitors in groups limited by available concurrency and discards results for superseded leases. Probe URLs are excluded from default HTTP client logs.
+- Uppercase URL schemes are normalized before storage. Paths and query strings retain their original case.
+- PostgreSQL client runtime dependencies and EF Core defaults now match the Docker installation. The frontend build excludes local environment files and host dependencies.
+- The OpenAPI document reports the assembly version.
+
+### Changed
+- The browser loads the latency chart on demand.
+- The frontend and development database ports bind to loopback by default. The environment template preserves automatic Docker migrations on first start.
+
 ## [2.0.0] - 2026-12-22
 
 First stable release of **OpenPulse V2** — an open-source, self-hosted API availability and latency monitoring platform built from scratch on `.NET 10`, `PostgreSQL 17`, and `React + TypeScript`.
@@ -54,4 +67,5 @@ First stable release of **OpenPulse V2** — an open-source, self-hosted API ava
 - GitHub Actions CI pipeline (`.github/workflows/ci.yml`) running `backend-ci`, `frontend-ci`, and `docker-build-verify` on every push and pull request to `main`.
 
 [Unreleased]: https://github.com/SsB-dvlpr/OpenPulse/compare/v2.0.0...HEAD
+[2.0.1]: https://github.com/SsB-dvlpr/OpenPulse/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/SsB-dvlpr/OpenPulse/releases/tag/v2.0.0

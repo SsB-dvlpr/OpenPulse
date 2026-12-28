@@ -9,6 +9,14 @@ public sealed class MonitorTests
     private static readonly Guid OwnerId = Guid.CreateVersion7();
     private static readonly DateTimeOffset FixedNow = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
 
+    [Fact]
+    public void Create_NormalizesOnlyTheUrlSchemeForPersistence()
+    {
+        var monitor = DomainMonitor.Create(OwnerId, "Example", "HTTPS://example.com/Health?Key=Aa",
+            HttpMethodType.GET, 60, 10, FixedNow);
+        Assert.Equal("https://example.com/Health?Key=Aa", monitor.Url);
+    }
+
     [Theory]
     [InlineData(HttpMethodType.GET, 60, 1)]
     [InlineData(HttpMethodType.HEAD, 300, 10)]

@@ -24,8 +24,13 @@ export function ProfilePage() {
   }
 
   async function handleSignOut() {
-    await logout();
-    navigate('/login', { replace: true });
+    setError(null);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setError(err);
+    }
   }
 
   return (

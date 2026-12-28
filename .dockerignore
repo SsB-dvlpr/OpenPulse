@@ -26,6 +26,10 @@ frontend/dist
 frontend/coverage
 
 # Documentation & compose files
+artifacts
+**/appsettings.*.Local.json
+**/appsettings.Local.json
+**/secrets.json
 docs
 README.md
 docker-compose*.yml

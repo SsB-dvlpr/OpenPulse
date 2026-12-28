@@ -1,7 +1,7 @@
 # 01 — System Architecture
 
 **Project:** OpenPulse V2  
-**Target Release:** `v2.0.0`  
+**Target release** `v2.0.1`
 **Status:** Stage 1 — Architecture & Design  
 **Related ADRs:** [ADR-001](./adr/ADR-001-modular-monolith-with-separate-worker.md) · [ADR-002](./adr/ADR-002-postgresql-and-ef-core.md) · [ADR-004](./adr/ADR-004-ssrf-defense-in-depth.md) · [ADR-006](./adr/ADR-006-react-typescript-tailwind-frontend.md)
 
@@ -114,10 +114,10 @@ sequenceDiagram
     DB-->>API: Monitor Created (UUID)
     API-->>UI: 201 Created (MonitorResponse)
 
-    loop Every 5s Polling Tick
+    loop Every 10s by default
         Worker->>DB: Claim due monitors (FOR UPDATE SKIP LOCKED, set locked_until)
         DB-->>Worker: Batch of due monitors
-        Worker->>Worker: Acquire SemaphoreSlim slot (max bounded concurrency)
+        Worker->>Worker: Start one check per leased monitor
         Worker->>Worker: Resolve DNS & verify IP via SSRF ConnectCallback
         Worker->>Target: HTTP GET/HEAD (CancellationToken = timeout_seconds)
         alt HTTP 2xx Response
@@ -153,7 +153,7 @@ sequenceDiagram
 
 ### 6.1 Monitoring Interval Management & Worker Scheduling
 
-The worker runs a lightweight polling loop (`MonitorSchedulerService`) powered by `PeriodicTimer` (default tick interval: **5 seconds**, configurable via environment variable).
+The worker runs a lightweight polling loop (`MonitorSchedulerService`) powered by `PeriodicTimer` (default interval of **10 seconds**, configured with `Worker__PollingIntervalSeconds`).
 
 1. **Due-Monitor Claiming Query (Atomic Lease):**
    To prevent two ticks (or future multiple worker instances) from picking up the same monitor simultaneously, the worker executes a single transactional PostgreSQL claim query:
@@ -185,18 +185,16 @@ The worker runs a lightweight polling loop (`MonitorSchedulerService`) powered b
 
 ### 6.2 Concurrency Control
 
-- **Bounded Parallelism:** The worker uses a configurable `SemaphoreSlim` (default `MaxConcurrentChecks = 20`, configurable via `Worker:MaxConcurrentChecks`). Each claimed batch is dispatched via `Task.WhenAll` gated by the semaphore so outbound sockets, DNS lookups, and database connections stay bounded.
-- **No Overlapping Checks per Monitor:** Guaranteed at the database level by `locked_until` + `FOR UPDATE SKIP LOCKED`, ensuring a monitor with a 60s interval and a slow 30s timeout can never execute two concurrent probes against itself.
+- Each tick handles up to `Worker__BatchSize` monitors (default 50). The worker claims up to `Worker__MaxConcurrency` monitors at a time (default 10) and awaits the group with `Task.WhenAll` before claiming more.
+- PostgreSQL excludes leased monitors from other claims. The worker checks `locked_until` again before storing the result. EF Core also checks that value at commit time. Pausing a monitor or editing its URL, method or timeout invalidates the previous lease.
 - **Scoped `DbContext` per Check:** Each check execution resolves its own DI `IServiceScope` (and therefore its own `OpenPulseDbContext`), preventing EF Core thread-safety violations under parallel execution.
-- **Graceful Shutdown:** When `StoppingToken` is triggered (e.g., `SIGTERM` during container deploy), the scheduler stops claiming new batches and waits (up to `HostOptions.ShutdownTimeout`) for in-flight checks to persist results and release leases cleanly.
+- Shutdown cancels the active tick and its in-flight checks. Outstanding leases expire automatically.
 
 ### 6.3 Timeout Enforcement & Controlled Retry Policy
 
 - **Strict Timeout Enforcement:** Every outbound HTTP probe uses a linked `CancellationTokenSource` combining the worker's `stoppingToken` and a per-monitor timeout (`TimeSpan.FromSeconds(monitor.TimeoutSeconds)` — default `10s`, max `30s`). The `HttpClient.Timeout` is set to `Timeout.InfiniteTimeSpan` so per-request cancellation tokens control exact deadlines.
 - **Response Body Protection:** The probe calls `HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)` so OpenPulse V2 evaluates the HTTP status code immediately after headers arrive without downloading gigabytes of response body. Response streams are disposed immediately.
-- **Controlled Retry Policy (Avoiding Retry Storms):**
-  - OpenPulse V2 intentionally executes **0 automatic retries within a single scheduled check execution** (or at most 0 retries by default).
-  - **Rationale:** Because the incident state machine already requires **3 consecutive failed checks** before declaring an incident, transient single-check blips are naturally filtered out across intervals without multiplying load against an already-struggling target server. Retrying immediately inside a check would distort `response_time_ms` accuracy, stretch lease times beyond `timeout_seconds`, and risk causing retry storms against degraded APIs.
+- A transient network failure allows one retry by default (`Monitoring__MaxTransientNetworkRetries=1`). Both attempts share one timeout budget. HTTP responses, including non-2xx results, end the check immediately.
 
 ### 6.4 Incident State Machine
 
