@@ -41,7 +41,7 @@ export function MonitorDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { autoRefreshSeconds } = usePreferences();
+  const { refetchInterval } = usePreferences();
 
   const [checksPage, setChecksPage] = useState(1);
   const [checksFilter, setChecksFilter] = useState<'all' | 'up' | 'down'>('all');
@@ -49,13 +49,11 @@ export function MonitorDetailsPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
 
-  const refetchMs = autoRefreshSeconds > 0 ? autoRefreshSeconds * 1000 : false;
-
   const monitorQuery = useQuery({
     queryKey: ['monitors', id],
     queryFn: ({ signal }) => monitorsApi.getById(id!, signal),
     enabled: Boolean(id),
-    refetchInterval: refetchMs,
+    refetchInterval,
   });
 
   // Dedicated latest 30 checks for smooth latency chart visualization
@@ -64,7 +62,7 @@ export function MonitorDetailsPage() {
     queryFn: ({ signal }) =>
       monitorsApi.getChecks(id!, { page: 1, pageSize: 30 }, signal),
     enabled: Boolean(id),
-    refetchInterval: refetchMs,
+    refetchInterval,
   });
 
   const checksQuery = useQuery({
@@ -80,7 +78,7 @@ export function MonitorDetailsPage() {
         signal,
       ),
     enabled: Boolean(id),
-    refetchInterval: refetchMs,
+    refetchInterval,
   });
 
   const incidentsQuery = useQuery({
@@ -88,7 +86,7 @@ export function MonitorDetailsPage() {
     queryFn: ({ signal }) =>
       incidentsApi.listByMonitor(id!, incidentsPage, INCIDENTS_PAGE_SIZE, undefined, signal),
     enabled: Boolean(id),
-    refetchInterval: refetchMs,
+    refetchInterval,
   });
 
   const refreshAll = async () => {

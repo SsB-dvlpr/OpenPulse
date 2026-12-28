@@ -11,6 +11,7 @@ export type AutoRefreshSeconds = 0 | 15 | 30 | 60;
 
 interface PreferencesContextValue {
   autoRefreshSeconds: AutoRefreshSeconds;
+  refetchInterval: number | false;
   setAutoRefreshSeconds: (seconds: AutoRefreshSeconds) => void;
 }
 
@@ -41,8 +42,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(
-    () => ({ autoRefreshSeconds, setAutoRefreshSeconds }),
+  const value = useMemo<PreferencesContextValue>(
+    () => ({
+      autoRefreshSeconds,
+      refetchInterval: autoRefreshSeconds === 0 ? false : autoRefreshSeconds * 1000,
+      setAutoRefreshSeconds,
+    }),
     [autoRefreshSeconds, setAutoRefreshSeconds],
   );
 

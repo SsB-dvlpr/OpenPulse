@@ -25,12 +25,12 @@ import {
 } from '../utils/formatters';
 
 export function DashboardPage() {
-  const { autoRefreshSeconds } = usePreferences();
+  const { refetchInterval } = usePreferences();
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['dashboard', 'summary'],
     queryFn: ({ signal }) => dashboardApi.getSummary(signal),
-    refetchInterval: autoRefreshSeconds > 0 ? autoRefreshSeconds * 1000 : false,
+    refetchInterval,
   });
 
   return (

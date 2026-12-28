@@ -96,9 +96,10 @@ export function SettingsPage() {
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
           </div>
           <div className="flex-1">
-            <h2 className="text-base font-semibold">Dashboard Auto-Refresh</h2>
+            <h2 className="text-base font-semibold">Auto-Refresh</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Automatically refresh Dashboard and Monitor Details metrics in the background.
+              Update Dashboard, Monitors, Monitor Details and Incidents while the tab is visible.
+              Each monitor keeps its own check interval.
             </p>
 
             <div className="mt-4 max-w-xs">

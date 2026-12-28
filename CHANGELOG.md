@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The browser loads the latency chart on demand.
+- The Monitors and Incidents lists now follow the auto-refresh setting while the tab is visible.
 - The frontend and development database ports bind to loopback by default. The environment template preserves automatic Docker migrations on first start.
 
 ## [2.0.0] - 2026-12-22

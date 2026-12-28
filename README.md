@@ -20,7 +20,7 @@
 | :--- | :--- |
 | **Source version** | **[`v2.0.1`](./docs/release-notes-v2.0.1.md)** |
 | **Architecture** | Modular Monolith (`OpenPulse.Api`) + Dedicated Background Worker (`OpenPulse.Worker`) |
-| **Automated Tests** | **277 tests** (`213` .NET unit + `51` PostgreSQL integration + `13` frontend Vitest) |
+| **Automated Tests** | **280 tests** (`213` .NET unit + `51` PostgreSQL integration + `16` frontend Vitest) |
 | **Deployment** | Single-command 4-container Docker Compose stack (non-root Alpine images + Nginx same-origin reverse proxy) |
 | **License** | [MIT License](./LICENSE) |
 
@@ -97,6 +97,8 @@ For PowerShell secret generation, TLS/HTTPS reverse proxy setup (Caddy/Traefik/N
 ---
 
 ## Local Development Setup
+
+To watch a live outage and recovery without affecting existing monitors, follow the [isolated Docker outage exercise](./tests/manual/README.md).
 
 ### Prerequisites
 - `.NET 10` SDK
