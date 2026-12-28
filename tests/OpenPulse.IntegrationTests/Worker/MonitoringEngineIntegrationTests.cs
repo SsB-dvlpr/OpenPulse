@@ -31,6 +31,45 @@ public sealed class MonitoringEngineIntegrationTests(
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [Fact]
+    public async Task Scheduler_LeasesOnlyAvailableSlots_AndDiscardsResultsAfterTargetChange()
+    {
+        var now = DateTimeOffset.UtcNow.AddHours(-1);
+        var user = User.Create($"slots-{Guid.NewGuid():N}@example.com", "hash", "Slots", now);
+        var first = DomainMonitor.Create(user.Id, "First", "https://first.example.com", HttpMethodType.GET, 60, 10, now);
+        var second = DomainMonitor.Create(user.Id, "Second", "https://second.example.com", HttpMethodType.GET, 60, 10, now.AddMinutes(1));
+        await using var db = dbFixture.CreateDbContext();
+        db.Users.Add(user);
+        db.Monitors.AddRange(first, second);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        int? leasedDuringFirstRequest = null;
+        var handler = new StubWorkerHttpHandler(async (request, ct) =>
+        {
+            if (request.RequestUri!.Host == "first.example.com")
+            {
+                leasedDuringFirstRequest = await db.Monitors.CountAsync(m => m.UserId == user.Id && m.LockedUntil != null, ct);
+                var monitor = await db.Monitors.SingleAsync(m => m.Id == first.Id, ct);
+                monitor.UpdateConfiguration("Edited", "https://edited.example.com", HttpMethodType.GET, 60, 10, DateTimeOffset.UtcNow);
+                await db.SaveChangesAsync(ct);
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        await using var provider = BuildWorkerServiceProvider(dbFixture.ConnectionString, handler);
+        var runner = provider.GetRequiredService<IMonitoringCycleRunner>();
+        var summary = await runner.RunOnceAsync(batchSize: 2, maxConcurrency: 1);
+
+        Assert.Equal(2, summary.ClaimedCount);
+        Assert.Equal(1, leasedDuringFirstRequest);
+        Assert.False(await db.MonitorChecks.AnyAsync(c => c.MonitorId == first.Id));
+        Assert.True(await db.MonitorChecks.AnyAsync(c => c.MonitorId == second.Id && c.IsUp));
+        var edited = await db.Monitors.SingleAsync(m => m.Id == first.Id);
+        Assert.Null(edited.LockedUntil);
+        edited.Pause(DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task SchedulerCycle_ExecutesActiveDueMonitor_PersistsCheck_AndSkipsPausedAndFutureMonitors()
     {
         var now = DateTimeOffset.UtcNow;
@@ -116,7 +155,7 @@ public sealed class MonitoringEngineIntegrationTests(
         Assert.True(updatedMonitor.NextCheckAt > now);
         Assert.Null(updatedMonitor.LockedUntil);
 
-        // Strict Stage 5 boundary: worker does not open incidents yet (Stage 6).
+        // A successful first check must not open an incident.
         var incidentsCount = await verifyContext.Incidents.CountAsync(i => i.MonitorId == dueMonitor.Id);
         Assert.Equal(0, incidentsCount);
     }

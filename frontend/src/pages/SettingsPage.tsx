@@ -96,9 +96,10 @@ export function SettingsPage() {
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
           </div>
           <div className="flex-1">
-            <h2 className="text-base font-semibold">Dashboard Auto-Refresh</h2>
+            <h2 className="text-base font-semibold">Auto-Refresh</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Automatically refresh Dashboard and Monitor Details metrics in the background.
+              Update Dashboard, Monitors, Monitor Details and Incidents while the tab is visible.
+              Each monitor keeps its own check interval.
             </p>
 
             <div className="mt-4 max-w-xs">
@@ -137,7 +138,7 @@ export function SettingsPage() {
               </span>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              OpenPulse <code className="font-mono text-xs">v2.0.0</code> ships with the
+              OpenPulse <code className="font-mono text-xs">v2.0.1</code> ships with the
               <code className="mx-1 font-mono text-xs">notification_channels</code> database schema
               and the <code className="font-mono text-xs">INotificationDispatcher</code> extensibility
               boundary (currently logging structured incident lifecycle events).

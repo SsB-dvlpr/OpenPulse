@@ -42,6 +42,7 @@ public sealed class IncidentConfiguration : IEntityTypeConfiguration<Incident>
             .HasMaxLength(20)
             .HasConversion<string>()
             .HasDefaultValue(IncidentStatus.Open)
+            .HasSentinel(IncidentStatus.Open)
             .IsRequired();
 
         builder.Property(incident => incident.StartedAt)

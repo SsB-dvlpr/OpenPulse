@@ -6,6 +6,7 @@ import { ErrorBanner } from '../components/ErrorBanner';
 import { Pagination } from '../components/Pagination';
 import { SkeletonBox } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
+import { usePreferences } from '../context/PreferencesContext';
 import { incidentsApi } from '../services/dashboardAndIncidentsApi';
 import type { IncidentStatus } from '../types/api';
 import { formatDateTime, formatDuration } from '../utils/formatters';
@@ -13,11 +14,13 @@ import { formatDateTime, formatDuration } from '../utils/formatters';
 const PAGE_SIZE = 15;
 
 export function IncidentsPage() {
+  const { refetchInterval } = usePreferences();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<IncidentStatus | ''>('');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['incidents', { page, pageSize: PAGE_SIZE, status: statusFilter }],
+    refetchInterval,
     queryFn: ({ signal }) =>
       incidentsApi.list(
         {

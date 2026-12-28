@@ -66,6 +66,7 @@ public sealed class MonitorConfiguration : IEntityTypeConfiguration<DomainMonito
             .HasMaxLength(10)
             .HasConversion<string>()
             .HasDefaultValue(HttpMethodType.GET)
+            .HasSentinel(HttpMethodType.GET)
             .IsRequired();
 
         builder.Property(monitor => monitor.IntervalSeconds)
@@ -112,6 +113,7 @@ public sealed class MonitorConfiguration : IEntityTypeConfiguration<DomainMonito
             .IsRequired();
 
         builder.Property(monitor => monitor.LockedUntil)
+            .IsConcurrencyToken()
             .HasColumnName("locked_until")
             .HasColumnType("timestamptz")
             .IsRequired(false);

@@ -14,6 +14,24 @@ public sealed class AuthAndMonitorApiTests(OpenPulseApiFactory factory)
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [Fact]
+    public async Task Refresh_ConcurrentRequestsWithSameCookie_OnlyRotateOnce()
+    {
+        using var client = factory.CreateClient(new() { HandleCookies = false });
+        var registration = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest($"rotate-{Guid.NewGuid():N}@example.com", "Rotation Test", "StrongPass123!"));
+        registration.EnsureSuccessStatusCode();
+        var cookie = registration.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        client.DefaultRequestHeaders.Add("Cookie", cookie);
+
+        var responses = await Task.WhenAll(
+            client.PostAsync("/api/auth/refresh", null),
+            client.PostAsync("/api/auth/refresh", null));
+
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task AuthFlow_RegisterLoginRefreshMeAndLogout_WorksEndToEnd()
     {
         using var client = factory.CreateClient();

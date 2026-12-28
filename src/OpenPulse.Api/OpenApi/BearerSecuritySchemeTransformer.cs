@@ -17,7 +17,7 @@ public sealed class BearerSecuritySchemeTransformer(
         CancellationToken cancellationToken)
     {
         document.Info.Title = "OpenPulse V2 API";
-        document.Info.Version = "v2.0.0-alpha";
+        document.Info.Version = $"v{typeof(BearerSecuritySchemeTransformer).Assembly.GetName().Version!.ToString(3)}";
         document.Info.Description = "Open Source, Self-Hosted API Monitoring Platform";
 
         var authenticationSchemes = await authenticationSchemeProvider.GetAllSchemesAsync();

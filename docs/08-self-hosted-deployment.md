@@ -10,7 +10,7 @@
 
 OpenPulse V2 deploys as a self-contained 4-container Docker Compose stack connected through an isolated bridge network (`openpulse-net`):
 
-- **`openpulse-frontend` (Nginx Alpine, non-root):** The **only** container publishing a host port by default (`${OPENPULSE_PORT:-8080}:8080`). Serves the compiled React SPA with client-side fallback (`try_files`) and reverse-proxies `/api/*` and `/health*` directly to `http://api:8080` so browser requests remain same-origin (zero CORS configuration headaches).
+- **`openpulse-frontend` (Nginx Alpine, non-root)** serves the React app and proxies `/api/*` and `/health*` to `http://api:8080`. Only the frontend publishes a port. The default binding is `127.0.0.1:8080`. Set `OPENPULSE_BIND_ADDRESS` to a specific host interface only if another machine must reach the frontend directly.
 - **`openpulse-api` (.NET 10 ASP.NET Core Alpine, non-root):** Internal port `8080` only. Emits structured JSON logs, applies pending EF Core migrations on startup when `DATABASE_APPLY_MIGRATIONS_ON_STARTUP=true`, validates production secrets fail-fast, and exposes `/health`, `/health/ready`, and `/health/live`.
 - **`openpulse-worker` (.NET 10 Runtime Alpine, non-root):** No inbound ports. Starts only after `api` reports `healthy` (ensuring database schema migrations are already applied), runs scheduled HTTP checks with `SocketsHttpHandler.ConnectCallback` SSRF protection, and evaluates the 3-failure incident lifecycle.
 - **`openpulse-postgres` (PostgreSQL 17 Alpine):** Internal port `5432` only (never exposed to the public internet in production mode) with persistent named volume `openpulse_pgdata`.
@@ -40,7 +40,7 @@ cp .env.example .env
 *(Windows PowerShell: `Copy-Item .env.example .env`)*
 
 ### Step 3: Generate Strong Production Secrets
-OpenPulse V2 enforces **fail-fast startup validation** in `Production`: both `OpenPulse.Api` and `OpenPulse.Worker` will refuse to start if `POSTGRES_PASSWORD` or `Jwt__SigningKey` is missing, shorter than 32 bytes, or left as an example placeholder (`change_me...` / `replace_with_...`).
+The API and worker require a database password. The API also requires a JWT signing key of at least 32 bytes. Replace both placeholders before the first start.
 
 Generate cryptographically strong secrets:
 
@@ -65,6 +65,7 @@ $k = New-Object byte[] 48; [System.Security.Cryptography.RandomNumberGenerator]:
 Edit `.env` and set at minimum:
 ```dotenv
 OPENPULSE_PORT=8080
+DATABASE_APPLY_MIGRATIONS_ON_STARTUP=true
 POSTGRES_PASSWORD=<your-generated-postgres-password>
 Jwt__SigningKey=<your-generated-jwt-signing-key>
 CORS_ALLOWED_ORIGINS=http://localhost:8080
@@ -96,10 +97,7 @@ monitor.example.com {
 }
 ```
 
-`OpenPulse.Api` enables ASP.NET Core `ForwardedHeadersMiddleware`, so:
-- `X-Forwarded-Proto: https` automatically marks refresh cookies as `Secure`.
-- `X-Forwarded-For` preserves real client IP addresses for `auth-strict` rate limiting.
-- Set `Auth__RequireHttpsCookie=true` in `.env` for HTTPS-only deployments.
+Set `Auth__RequireHttpsCookie=true` in `.env` for HTTPS deployments. The bundled Nginx container reports its own connection scheme to the API. When a host proxy terminates TLS, this internal hop uses HTTP. Keep the API private. With an extra proxy in front of Nginx, the API may see the proxy address for rate limiting. Apply per-client limits at the public proxy as well.
 
 ---
 
@@ -112,8 +110,14 @@ docker compose logs -f api worker
 docker compose logs --tail=100 frontend
 ```
 
+### Startup diagnostics
+
+On a fresh PostgreSQL database, the first query for the EF Core migration history can report a missing table. Confirm the API then logs `Database migrations are up to date.` and `/health/ready` returns `Healthy`. Investigate repeated database errors.
+
+The stock API container can warn that ASP.NET Core Data Protection keys are local to the container and lack an XML encryptor. OpenPulse uses the configured JWT signing key and stores a hash of the refresh token in PostgreSQL. If you add features that rely on Data Protection across container replacements, configure persistent key storage and encryption before deployment.
+
 ### PostgreSQL Backup & Restore
-Create a compressed SQL dump without stopping OpenPulse:
+Create a plain SQL dump without stopping OpenPulse. The following commands use a Bash shell.
 ```bash
 docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-openpulse}" -d "${POSTGRES_DB:-openpulse}" > openpulse-backup-$(date +%F).sql
 ```

@@ -15,6 +15,7 @@ import {
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { ErrorBanner } from '../components/ErrorBanner';
 import { useTheme } from '../context/ThemeContext';
 
 const NAV_ITEMS = [
@@ -30,10 +31,17 @@ export function AppLayout() {
   const { resolvedTheme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState<unknown>(null);
 
   async function handleLogout() {
-    await logout();
-    navigate('/login', { replace: true });
+    setLogoutError(null);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      setMobileMenuOpen(false);
+      setLogoutError(error);
+    }
   }
 
   return (
@@ -217,6 +225,7 @@ export function AppLayout() {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8">
+          <ErrorBanner error={logoutError} className="mb-4" />
           <Outlet />
         </main>
       </div>

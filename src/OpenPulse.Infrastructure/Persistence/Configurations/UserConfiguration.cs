@@ -43,6 +43,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired();
 
         builder.Property(user => user.RefreshTokenHash)
+            .IsConcurrencyToken()
             .HasColumnName("refresh_token_hash")
             .HasColumnType($"varchar({MonitoringConstraints.MaxRefreshTokenHashLength})")
             .HasMaxLength(MonitoringConstraints.MaxRefreshTokenHashLength)

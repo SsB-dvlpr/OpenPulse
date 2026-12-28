@@ -60,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           const refreshed = await authApi.refresh();
           if (active) {
-            setAccessToken(refreshed.accessToken);
+            setAccessToken(refreshed.accessToken, refreshed.user.id);
             setUser(refreshed.user);
           }
         }
@@ -84,26 +84,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (payload: LoginRequest) => {
     const auth = await authApi.login(payload);
-    setAccessToken(auth.accessToken);
+    setAccessToken(auth.accessToken, auth.user.id);
     setUser(auth.user);
     queryClient.clear();
   }, [queryClient]);
 
   const register = useCallback(async (payload: RegisterRequest) => {
     const auth = await authApi.register(payload);
-    setAccessToken(auth.accessToken);
+    setAccessToken(auth.accessToken, auth.user.id);
     setUser(auth.user);
     queryClient.clear();
   }, [queryClient]);
 
   const logout = useCallback(async () => {
-    try {
-      await authApi.logout();
-    } catch {
-      // Clear local session even if server logout fails (e.g., already expired)
-    } finally {
-      clearSession();
-    }
+    await authApi.logout();
+    clearSession();
   }, [clearSession]);
 
   const refreshProfile = useCallback(async () => {

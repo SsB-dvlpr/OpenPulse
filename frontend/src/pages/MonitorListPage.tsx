@@ -17,6 +17,7 @@ import { MethodBadge } from '../components/MethodBadge';
 import { Pagination } from '../components/Pagination';
 import { SkeletonBox } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
+import { usePreferences } from '../context/PreferencesContext';
 import { monitorsApi } from '../services/monitorsApi';
 import type { MonitorResponse, MonitorStatus } from '../types/api';
 import { formatRelativeTime } from '../utils/formatters';
@@ -24,6 +25,7 @@ import { formatRelativeTime } from '../utils/formatters';
 const PAGE_SIZE = 10;
 
 export function MonitorListPage() {
+  const { refetchInterval } = usePreferences();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -33,6 +35,7 @@ export function MonitorListPage() {
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['monitors', { page, pageSize: PAGE_SIZE, search, status: statusFilter }],
+    refetchInterval,
     queryFn: ({ signal }) =>
       monitorsApi.list(
         {

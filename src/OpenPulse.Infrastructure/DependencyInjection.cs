@@ -77,6 +77,8 @@ public static class DependencyInjection
                 // Per-monitor deadlines are strictly enforced via linked CancellationTokenSource in HttpMonitorCheckExecutor.
                 client.Timeout = Timeout.InfiniteTimeSpan;
             })
+            // Probe URLs can contain private paths or query parameters.
+            .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
             {
                 var dnsResolver = serviceProvider.GetRequiredService<IDnsResolver>();

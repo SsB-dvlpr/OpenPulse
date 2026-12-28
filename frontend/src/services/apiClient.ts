@@ -1,11 +1,13 @@
 import type { AuthResponse } from '../types/api';
-import { createNetworkApiError, parseProblemDetails } from '../utils/problemDetails';
+import { ApiError, createNetworkApiError, parseProblemDetails } from '../utils/problemDetails';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:5000';
 
 let accessTokenInMemory: string | null = null;
+let sessionVersion = 0;
+let sessionUserId: string | undefined;
 let onUnauthorizedHandler: (() => void) | null = null;
-let refreshInFlight: Promise<string | null> | null = null;
+let refreshInFlight: Promise<AuthResponse> | null = null;
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
@@ -21,7 +23,9 @@ export function getApiBaseUrl(): string {
   return import.meta.env.PROD ? '' : DEFAULT_API_BASE_URL;
 }
 
-export function setAccessToken(token: string | null): void {
+export function setAccessToken(token: string | null, userId?: string): void {
+  sessionVersion++;
+  sessionUserId = userId;
   accessTokenInMemory = token;
 }
 
@@ -38,28 +42,36 @@ export interface ApiRequestOptions {
   body?: unknown;
   signal?: AbortSignal;
   skipAuth?: boolean;
-  skipAuthRetry?: boolean;
 }
 
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const response = await executeFetch(path, options);
+  const originalToken = accessTokenInMemory;
+  const version = sessionVersion;
+  let response = await executeFetch(path, options);
 
   // Attempt one silent refresh via HttpOnly cookie on 401 for protected endpoints.
-  if (response.status === 401 && !options.skipAuth && !options.skipAuthRetry) {
-    const newToken = await trySilentRefresh();
-    if (newToken) {
-      const retried = await executeFetch(path, { ...options, skipAuthRetry: true });
-      return handleResponse<T>(retried, options.skipAuth ?? false);
+  if (response.status === 401 && !options.skipAuth && originalToken && version === sessionVersion) {
+    try {
+      if (originalToken === accessTokenInMemory) {
+        const refreshed = await refreshSession();
+        if (version === sessionVersion) {
+          if (sessionUserId && sessionUserId !== refreshed.user.id) {
+            throw new ApiError({ status: 401, title: 'Session changed' });
+          }
+          accessTokenInMemory = refreshed.accessToken;
+        }
+      }
+      if (version === sessionVersion && accessTokenInMemory) response = await executeFetch(path, options);
+    } catch (error) {
+      // A transient network error or rate limit should allow another attempt.
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
     }
-
-    setAccessToken(null);
-    onUnauthorizedHandler?.();
   }
 
-  return handleResponse<T>(response, options.skipAuth ?? false);
+  return handleResponse<T>(response, options.skipAuth ? null : version);
 }
 
 async function executeFetch(path: string, options: ApiRequestOptions): Promise<Response> {
@@ -91,7 +103,7 @@ async function executeFetch(path: string, options: ApiRequestOptions): Promise<R
   }
 }
 
-async function handleResponse<T>(response: Response, skipAuth: boolean): Promise<T> {
+async function handleResponse<T>(response: Response, version: number | null): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
   }
@@ -104,7 +116,7 @@ async function handleResponse<T>(response: Response, skipAuth: boolean): Promise
   const parsedBody = isJson ? await safeParseJson(response) : undefined;
 
   if (!response.ok) {
-    if (response.status === 401 && !skipAuth) {
+    if (response.status === 401 && version === sessionVersion) {
       setAccessToken(null);
       onUnauthorizedHandler?.();
     }
@@ -122,33 +134,13 @@ async function safeParseJson(response: Response): Promise<unknown> {
   }
 }
 
-export async function trySilentRefresh(): Promise<string | null> {
-  if (refreshInFlight) {
-    return refreshInFlight;
-  }
-
-  refreshInFlight = (async () => {
-    try {
-      const response = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        setAccessToken(null);
-        return null;
-      }
-
-      const data = (await response.json()) as AuthResponse;
-      setAccessToken(data.accessToken);
-      return data.accessToken;
-    } catch {
-      return null;
-    } finally {
-      refreshInFlight = null;
-    }
-  })();
-
+// Bootstrap and concurrent 401 responses must share the same rotating cookie.
+export function refreshSession(): Promise<AuthResponse> {
+  refreshInFlight ??= apiRequest<AuthResponse>('/api/auth/refresh', {
+    method: 'POST',
+    skipAuth: true,
+  }).finally(() => {
+    refreshInFlight = null;
+  });
   return refreshInFlight;
 }

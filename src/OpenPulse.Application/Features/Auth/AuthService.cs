@@ -123,7 +123,14 @@ public sealed class AuthService(
         // Rotate refresh token on every successful refresh.
         var nextRefresh = tokenService.CreateRefreshToken(utcNow);
         user.SetRefreshToken(nextRefresh.TokenHash, nextRefresh.ExpiresAt, utcNow);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new UnauthorizedException("Refresh token is expired or revoked.");
+        }
 
         var accessToken = tokenService.CreateAccessToken(user);
         var response = new AuthResponse(

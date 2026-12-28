@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OpenPulse.Application.Common.Exceptions;
 using OpenPulse.Domain.Common;
 
@@ -49,6 +50,13 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 "https://openpulse.dev/errors/not-found",
                 "Resource not found.",
                 notFoundEx.Message,
+                traceId),
+            DbUpdateConcurrencyException => CreateProblem(
+                httpContext,
+                StatusCodes.Status409Conflict,
+                "https://openpulse.dev/errors/conflict",
+                "Resource conflict.",
+                "The resource changed during this request. Refresh and try again.",
                 traceId),
             ConflictException conflictEx => CreateProblem(
                 httpContext,

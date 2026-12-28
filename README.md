@@ -5,7 +5,7 @@
 > Engineered from scratch with **.NET 10**, **PostgreSQL 17**, and **React + TypeScript** — built for security-first self-hosting, clean modular architecture, and zero vendor lock-in.
 
 [![CI](https://github.com/SsB-dvlpr/OpenPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/SsB-dvlpr/OpenPulse/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.0.0-brightgreen)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v2.0.1-brightgreen)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Backend](https://img.shields.io/badge/.NET%2010-512BD4)](./docs/01-system-architecture.md)
 [![Frontend](https://img.shields.io/badge/React%2019%20%2B%20TypeScript-0284C7)](./docs/adr/ADR-006-react-typescript-tailwind-frontend.md)
@@ -14,22 +14,22 @@
 
 ## Overview
 
-**OpenPulse V2** (`v2.0.0` — Initial Stable Release) is a self-hosted HTTP & API monitoring platform designed for developers, indie hackers, students, and small engineering teams who want full ownership of their uptime monitoring without SaaS subscriptions or opaque telemetry pipelines.
+**OpenPulse V2** is a self-hosted HTTP and API monitoring platform for developers and small teams who want to run their own uptime checks and keep their monitoring data on their own infrastructure.
 
 | Field | Value |
 | :--- | :--- |
-| **Current Release** | **`v2.0.0` (Initial Stable Release)** |
+| **Source version** | **[`v2.0.1`](./docs/release-notes-v2.0.1.md)** |
 | **Architecture** | Modular Monolith (`OpenPulse.Api`) + Dedicated Background Worker (`OpenPulse.Worker`) |
-| **Automated Test Coverage** | **270 tests** (`212` .NET Unit + `49` Testcontainers PostgreSQL Integration/Worker/Security/Performance + `9` Frontend Vitest) |
+| **Automated Tests** | **280 tests** (`213` .NET unit + `51` PostgreSQL integration + `16` frontend Vitest) |
 | **Deployment** | Single-command 4-container Docker Compose stack (non-root Alpine images + Nginx same-origin reverse proxy) |
 | **License** | [MIT License](./LICENSE) |
 
 ---
 
-## Key Features (`v2.0.0`)
+## Key Features (`v2.0.x`)
 
 - **Deterministic HTTP Monitoring:** `GET` and `HEAD` endpoint monitoring with configurable intervals (`>= 60s`) and timeouts (`1–30s`, default `10s`). HTTP `2xx` (`200–299`) = **Up**; all other status codes, timeouts, DNS errors, and network failures = **Down**.
-- **Independent Background Monitoring Engine:** `OpenPulse.Worker` polls PostgreSQL via `PeriodicTimer`, claims due active monitors atomically using `FOR UPDATE SKIP LOCKED`, and executes bounded concurrent checks (`SemaphoreSlim`) without overlapping runs.
+- **Independent Background Monitoring Engine** — `OpenPulse.Worker` uses `PeriodicTimer` to poll PostgreSQL. Each group of checks claims only the monitors it can start immediately with `FOR UPDATE SKIP LOCKED`. The worker discards results if the lease changes.
 - **Automated Incident Lifecycle:** Filters transient blips by opening **at most 1** `Open` incident on the **3rd consecutive failure** (enforced in both domain logic and PostgreSQL partial unique index `ux_incidents_monitor_open`) and auto-resolving on the first `2xx` recovery check.
 - **Modern Responsive Dashboard:** React 19 + TypeScript + Tailwind CSS v4 SPA with KPI summary cards, empty-state null safety (`—`), Monitor CRUD + Pause/Resume, interactive Recharts response-time trend charts, paginated check & incident history, Light/Dark/System theme, and auto-refresh controls.
 - **Notification Extensibility Foundation:** Ships with the `notification_channels` schema and fault-isolated `INotificationDispatcher` boundary (`LoggingNotificationDispatcher` in `v2.0.0`) ready for `v2.1` Email, Discord, Telegram, and Webhook plugins.
@@ -98,6 +98,8 @@ For PowerShell secret generation, TLS/HTTPS reverse proxy setup (Caddy/Traefik/N
 
 ## Local Development Setup
 
+To watch a live outage and recovery without affecting existing monitors, follow the [isolated Docker outage exercise](./tests/manual/README.md).
+
 ### Prerequisites
 - `.NET 10` SDK
 - `Node.js 24 LTS` and `npm`
@@ -149,6 +151,7 @@ npm run dev                                 # http://localhost:5173
 | [08 — Self-Hosted Deployment Guide](./docs/08-self-hosted-deployment.md) | 4-container Docker Compose production guide, secret generation, Nginx reverse proxy, HTTPS termination, backups, and upgrades. |
 | [09 — Release v2.0.0 Checklist](./docs/09-release-v2.0.0-checklist.md) | Verified Go/No-Go release checklist across scope, security, tests, Docker, CI, and documentation. |
 | [Release Notes v2.0.0](./docs/release-notes-v2.0.0.md) | Formatted GitHub Release notes for `v2.0.0`. |
+| [Release Notes v2.0.1](./docs/release-notes-v2.0.1.md) | Session, monitoring, frontend and Docker fixes, with upgrade instructions. |
 
 ### Architecture Decision Records (ADRs)
 | ADR | Decision |

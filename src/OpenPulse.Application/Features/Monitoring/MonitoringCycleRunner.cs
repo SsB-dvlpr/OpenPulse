@@ -24,7 +24,7 @@ public interface IMonitoringCycleRunner
 
 /// <summary>
 /// Coordinates a single scheduling tick: claims due active monitors atomically,
-/// executes checks concurrently under a bounded SemaphoreSlim limit, persists MonitorCheck
+/// leases only as many checks as can start immediately, persists MonitorCheck
 /// and Incident transitions atomically per isolated DI scope, and dispatches notifications safely.
 /// </summary>
 public sealed class MonitoringCycleRunner(
@@ -39,60 +39,39 @@ public sealed class MonitoringCycleRunner(
         var effectiveBatchSize = Math.Max(1, batchSize);
         var effectiveConcurrency = Math.Max(1, maxConcurrency);
 
-        IReadOnlyList<DomainMonitor> dueMonitors;
-        await using (var claimScope = serviceScopeFactory.CreateAsyncScope())
-        {
-            var leaseStore = claimScope.ServiceProvider.GetRequiredService<IMonitorLeaseStore>();
-            dueMonitors = await leaseStore.ClaimDueMonitorsAsync(effectiveBatchSize, cancellationToken);
-        }
-
-        if (dueMonitors.Count == 0)
-        {
-            return new MonitoringCycleSummary(0, 0, 0, 0, 0);
-        }
-
+        var claimed = 0;
         var succeeded = 0;
         var failed = 0;
         var incidentsOpened = 0;
         var incidentsResolved = 0;
 
-        using var semaphore = new SemaphoreSlim(effectiveConcurrency, effectiveConcurrency);
-
-        var tasks = dueMonitors.Select(async monitor =>
+        // A lease covers one HTTP timeout plus persistence, never a queue of slow probes.
+        while (claimed < effectiveBatchSize)
         {
-            await semaphore.WaitAsync(cancellationToken);
-            try
+            var limit = Math.Min(effectiveConcurrency, effectiveBatchSize - claimed);
+            IReadOnlyList<DomainMonitor> dueMonitors;
+            await using (var claimScope = serviceScopeFactory.CreateAsyncScope())
             {
-                var checkOutcome = await ExecuteAndPersistSingleMonitorAsync(monitor, cancellationToken);
-                if (checkOutcome.IsSuccess)
-                {
-                    Interlocked.Increment(ref succeeded);
-                }
-                else
-                {
-                    Interlocked.Increment(ref failed);
-                }
-
-                if (checkOutcome.OpenedIncident)
-                {
-                    Interlocked.Increment(ref incidentsOpened);
-                }
-
-                if (checkOutcome.ResolvedIncident)
-                {
-                    Interlocked.Increment(ref incidentsResolved);
-                }
+                var leaseStore = claimScope.ServiceProvider.GetRequiredService<IMonitorLeaseStore>();
+                dueMonitors = await leaseStore.ClaimDueMonitorsAsync(limit, cancellationToken);
             }
-            finally
+
+            claimed += dueMonitors.Count;
+            var outcomes = await Task.WhenAll(dueMonitors.Select(monitor =>
+                ExecuteAndPersistSingleMonitorAsync(monitor, cancellationToken)));
+            succeeded += outcomes.Count(o => o.IsSuccess);
+            failed += outcomes.Count(o => !o.IsSuccess);
+            incidentsOpened += outcomes.Count(o => o.OpenedIncident);
+            incidentsResolved += outcomes.Count(o => o.ResolvedIncident);
+
+            if (dueMonitors.Count < limit)
             {
-                semaphore.Release();
+                break;
             }
-        });
-
-        await Task.WhenAll(tasks);
+        }
 
         return new MonitoringCycleSummary(
-            dueMonitors.Count,
+            claimed,
             succeeded,
             failed,
             incidentsOpened,
@@ -123,10 +102,10 @@ public sealed class MonitoringCycleRunner(
                 return new SingleCheckCycleResult(result.IsSuccess, false, false);
             }
 
-            if (!trackedMonitor.IsActive)
+            if (!trackedMonitor.IsActive || trackedMonitor.LockedUntil != leasedMonitor.LockedUntil)
             {
                 logger.LogInformation(
-                    "Monitor {MonitorId} was paused while its check was in flight; skipping incident evaluation.",
+                    "Monitor {MonitorId} no longer holds this lease, discarding the stale check.",
                     leasedMonitor.Id);
                 return new SingleCheckCycleResult(result.IsSuccess, false, false);
             }
@@ -168,6 +147,11 @@ public sealed class MonitoringCycleRunner(
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            logger.LogInformation("Monitor {MonitorId} changed before commit, discarding the stale check.", leasedMonitor.Id);
+            return new SingleCheckCycleResult(false, false, false);
         }
         catch (Exception ex)
         {

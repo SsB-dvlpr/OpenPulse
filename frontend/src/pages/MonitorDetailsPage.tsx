@@ -12,11 +12,10 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { LatencyChart } from '../components/LatencyChart';
 import { MethodBadge } from '../components/MethodBadge';
 import { Pagination } from '../components/Pagination';
 import { SkeletonBox } from '../components/Skeleton';
@@ -32,6 +31,9 @@ import {
   formatUptime,
 } from '../utils/formatters';
 
+const LatencyChart = lazy(() =>
+  import('../components/LatencyChart').then(({ LatencyChart }) => ({ default: LatencyChart })),
+);
 const CHECKS_PAGE_SIZE = 15;
 const INCIDENTS_PAGE_SIZE = 10;
 
@@ -39,7 +41,7 @@ export function MonitorDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { autoRefreshSeconds } = usePreferences();
+  const { refetchInterval } = usePreferences();
 
   const [checksPage, setChecksPage] = useState(1);
   const [checksFilter, setChecksFilter] = useState<'all' | 'up' | 'down'>('all');
@@ -47,13 +49,11 @@ export function MonitorDetailsPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
 
-  const refetchMs = autoRefreshSeconds > 0 ? autoRefreshSeconds * 1000 : false;
-
   const monitorQuery = useQuery({
     queryKey: ['monitors', id],
     queryFn: ({ signal }) => monitorsApi.getById(id!, signal),
     enabled: Boolean(id),
-    refetchInterval: refetchMs,
+    refetchInterval,
   });
 
   // Dedicated latest 30 checks for smooth latency chart visualization
@@ -62,7 +62,7 @@ export function MonitorDetailsPage() {
     queryFn: ({ signal }) =>
       monitorsApi.getChecks(id!, { page: 1, pageSize: 30 }, signal),
     enabled: Boolean(id),
-    refetchInterval: refetchMs,
+    refetchInterval,
   });
 
   const checksQuery = useQuery({
@@ -78,7 +78,7 @@ export function MonitorDetailsPage() {
         signal,
       ),
     enabled: Boolean(id),
-    refetchInterval: refetchMs,
+    refetchInterval,
   });
 
   const incidentsQuery = useQuery({
@@ -86,7 +86,7 @@ export function MonitorDetailsPage() {
     queryFn: ({ signal }) =>
       incidentsApi.listByMonitor(id!, incidentsPage, INCIDENTS_PAGE_SIZE, undefined, signal),
     enabled: Boolean(id),
-    refetchInterval: refetchMs,
+    refetchInterval,
   });
 
   const refreshAll = async () => {
@@ -285,7 +285,9 @@ export function MonitorDetailsPage() {
             ) : chartChecksQuery.error ? (
               <ErrorBanner error={chartChecksQuery.error} />
             ) : (
-              <LatencyChart checks={chartChecksQuery.data?.items ?? []} />
+              <Suspense fallback={<SkeletonBox className="h-64 w-full" />}>
+                <LatencyChart checks={chartChecksQuery.data?.items ?? []} />
+              </Suspense>
             )}
           </section>
 

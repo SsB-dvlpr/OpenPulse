@@ -91,12 +91,21 @@ public sealed class Monitor
         int timeoutSeconds,
         DateTimeOffset utcNow)
     {
-        Name = ValidateName(name);
-        Url = ValidateUrl(url);
+        var validatedName = ValidateName(name);
+        var validatedUrl = ValidateUrl(url);
         ValidateHttpMethod(httpMethod);
         ValidateInterval(intervalSeconds);
         ValidateTimeout(timeoutSeconds);
 
+        if (Url != validatedUrl || HttpMethod != httpMethod || TimeoutSeconds != timeoutSeconds)
+        {
+            // Discard any in-flight result for the old probe configuration.
+            LockedUntil = null;
+            NextCheckAt = utcNow;
+        }
+
+        Name = validatedName;
+        Url = validatedUrl;
         HttpMethod = httpMethod;
         IntervalSeconds = intervalSeconds;
         TimeoutSeconds = timeoutSeconds;
@@ -262,7 +271,8 @@ public sealed class Monitor
             throw new DomainException("Monitor URL must be a valid absolute HTTP or HTTPS URL.");
         }
 
-        return trimmed;
+        // PostgreSQL enforces a lowercase scheme. Preserve the case-sensitive path and query.
+        return parsedUri.Scheme + trimmed[parsedUri.Scheme.Length..];
     }
 
     private static void ValidateHttpMethod(HttpMethodType httpMethod)
