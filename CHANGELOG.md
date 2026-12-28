@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Planned (`v2.1.0`)
+- Add 5-, 15-, 30- and 60-second monitor check presets to the create and edit forms. Support the shorter intervals in API validation, PostgreSQL and the worker.
 - External incident notification providers (`Email / SMTP`, `Discord`, `Telegram`, and signed `Webhooks`) plugging into `INotificationDispatcher` and the existing `notification_channels` schema.
 - Automated `monitor_checks` retention cleanup worker job.
 
